@@ -15,7 +15,17 @@ const SUBJ = [
   S("self","Самопознание","🌟","#FFD60A","313"), S("cl","Классный час","🏫","#8E8E93","313"), S("social","Обществознание","👥","#C69C6D","215"),
   S("obzh","ОБЖ","🦺","#FF9500","105"), S("prob","Вероятность и статистика","📊","#FFB340","313"), S("odnknr","ОДНКНР","🕊️","#98989D","313"),
 ];
-const BY = Object.fromEntries(SUBJ.map((s) => [s.id, s]));
+const BASE_BY = Object.fromEntries(SUBJ.map((s) => [s.id, s]));
+let BY = BASE_BY;
+const sj = (id) => BY[id] || { ru: id || "—", e: "📘", c: "#8E8E93", r: "" };
+/** Каталог + свои предметы класса (цвет проверяется, чтобы в страницу не попал чужой код). */
+function rebuildBy() {
+  const o = { ...BASE_BY };
+  for (const c of (st && st.custom) || []) {
+    if (c && /^#[0-9A-Fa-f]{6}$/.test(c.c) && /^[\w-]{1,40}$/.test(c.id)) o[c.id] = { id: c.id, ru: String(c.ru), e: String(c.e), c: c.c, r: String(c.r || "") };
+  }
+  BY = o;
+}
 const KZ_A = ["algebra","kaz","hist_kz","eng","phys","rus","geo","geometry","bio","kazlit","pe","chem","ruslit","inf","hist_world"];
 const PROG = {
   kz: {
@@ -67,10 +77,13 @@ function genWeek(program, grade, six) {
 /* ---------- состояние ---------- */
 const KEY = "ss_web_v1";
 function fresh(grade = 7, program = "kz", shift = 1, six = false) {
-  return { grade, program, shift, six, week: genWeek(program, grade, six), overrides: [], setup: false };
+  return { grade, program, shift, six, week: genWeek(program, grade, six), overrides: [], bells: [], custom: [], setup: false };
 }
 let st = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { return fresh(); } })();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+const save = () => { rebuildBy(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} };
+st.bells = st.bells || []; st.custom = st.custom || []; rebuildBy();
+const bellsFor = () => (st.bells && st.bells.length ? st.bells : bellsOf(st.shift));
+const canEdit = () => !cls || !!cls.editor;
 
 /* ---------- даты ---------- */
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -83,21 +96,23 @@ const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 
 const holidayOn = (d) => { const k = iso(d); const h = (HOL[st.program] || HOL.kz).find((x) => k >= x[1] && k <= x[2]); return h ? h[0] : null; };
 const days = () => (st.six ? 6 : 5);
 
-/** Уроки даты: постоянное расписание + замены недели. */
-function lessonsOf(d) {
+/** Уроки даты: постоянное расписание + замены недели. all=true добавляет отменённые уроки (для экранов правки). */
+function lessonsOf(d, all = false) {
   const dow = (d.getDay() + 6) % 7;
   if (dow >= days()) return [];
   const base = st.week[dow] || [];
   const wk = iso(mondayOf(d));
   const ov = st.overrides.filter((o) => o.week === wk && o.day === dow);
   const n = Math.max(base.length, ...ov.map((o) => o.idx + 1), 0);
-  const bells = bellsOf(st.shift);
+  const bells = bellsFor();
   const out = [];
   for (let i = 0; i < n; i++) {
     const o = ov.find((x) => x.idx === i);
     const l = o ? o.lesson : base[i];
     const b = bells[i];
-    if (l && b) out.push({ idx: i, subj: l.subj, room: l.room, start: b.start, end: b.end, replaced: !!o });
+    if (!b) continue;
+    if (l) out.push({ idx: i, subj: l.subj, room: l.room || "", start: b.start, end: b.end, replaced: !!o });
+    else if (o && all) out.push({ idx: i, subj: (base[i] || {}).subj || "", room: (base[i] || {}).room || "", start: b.start, end: b.end, replaced: true, cancelled: true });
   }
   return out;
 }
@@ -127,7 +142,7 @@ let weekShift = 0;                  // сдвиг недели (в неделя�
 
 function hero(n) {
   const L = n.list;
-  const row = (l) => (l ? BY[l.subj] : null);
+  const row = (l) => (l ? sj(l.subj) : null);
   let lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false;
   const chip = (t) => `<span class="chip">${esc(t)}</span>`;
   switch (n.phase) {
@@ -160,38 +175,86 @@ function strip() {
   return h + "</div>";
 }
 
-function list(n) {
+function list() {
   const d = new Date(sel + "T12:00:00");
   const isToday = sel === iso(new Date());
   const hol = holidayOn(d);
-  const ls = hol ? [] : lessonsOf(d);
+  const all = hol ? [] : lessonsOf(d, true);
+  const ls = all.filter((l) => !l.cancelled);
+  const ed = canEdit() && !hol;
   const m = new Date().getHours() * 60 + new Date().getMinutes();
   const title = `${DOWL[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MON[d.getMonth()]}`;
   let h = `<div class="cap">${title[0].toUpperCase() + title.slice(1)}${ls.length ? ` · ${ls.length} ${ls.length === 1 ? "урок" : ls.length < 5 ? "урока" : "уроков"}` : ""}</div><div class="group">`;
-  if (!ls.length) h += `<div class="empty">${hol ? hol + " каникулы 🏖️" : "В этот день уроков нет"}</div>`;
-  ls.forEach((l, i) => {
-    const s = BY[l.subj] || { ru: l.subj, e: "📘", c: "#8E8E93" };
-    const cur = isToday && m >= l.start && m < l.end, past = isToday && m >= l.end;
-    h += `<div class="row ${cur ? "cur" : ""} ${past ? "past" : ""}"><div class="tm"><b>${fmt(l.start)}</b>${fmt(l.end)}</div>
+  if (!all.length) h += `<div class="empty">${hol ? hol + " каникулы 🏖️" : "В этот день уроков нет"}</div>`;
+  all.forEach((l) => {
+    const s = sj(l.subj);
+    const cur = isToday && !l.cancelled && m >= l.start && m < l.end, past = isToday && m >= l.end;
+    h += `<div class="row ${cur ? "cur" : ""} ${past ? "past" : ""} ${l.cancelled ? "cx" : ""} ${ed ? "ed" : ""}" ${ed ? `data-i="${l.idx}" role="button" tabindex="0"` : ""}><div class="tm"><b>${fmt(l.start)}</b>${fmt(l.end)}</div>
       <div class="tile" style="background:${s.c}33">${s.e}</div>
-      <div class="rn"><b>${esc(s.ru)}</b><span>${l.room ? "каб. " + esc(l.room) : "&nbsp;"}${l.replaced ? " · замена" : ""}</span></div>
+      <div class="rn"><b>${esc(s.ru)}</b><span>${l.cancelled ? "урок отменён" : (l.room ? "каб. " + esc(l.room) : "&nbsp;") + (l.replaced ? " · замена" : "")}</span></div>
       <div class="num">${l.idx + 1}</div></div>`;
   });
+  if (ed && all.length < bellsFor().length) h += `<button class="row addrow" id="addl">+ Добавить урок</button>`;
   return h + "</div>";
 }
 
+/** Экран «Неделя»: дни столбцами, уроки строками. */
+function weekHtml() {
+  const mon = addDays(mondayOf(new Date()), weekShift * 7), nd = days(), today = new Date();
+  const bells = bellsFor(), ed = canEdit();
+  const cols = Array.from({ length: nd }, (_, i) => { const d = addDays(mon, i); return { d, hol: holidayOn(d), ls: holidayOn(d) ? [] : lessonsOf(d, true) }; });
+  const rows = Math.max(0, ...cols.map((c) => (c.ls.length ? Math.max(...c.ls.map((x) => x.idx)) + 1 : 0)));
+  const m = today.getHours() * 60 + today.getMinutes(), tk = iso(today);
+  const a = cols[0].d, z = cols[nd - 1].d;
+  const range = a.getMonth() === z.getMonth() ? `${a.getDate()}–${z.getDate()} ${MON[z.getMonth()]}` : `${a.getDate()} ${MON[a.getMonth()]} – ${z.getDate()} ${MON[z.getMonth()]}`;
+  let h = `<div class="wknav"><button class="round" id="wp" aria-label="Прошлая неделя"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="wkt"><b>${range}</b>${weekShift !== 0 ? `<button class="link" id="wt">К текущей неделе</button>` : ""}</div>
+    <button class="round" id="wn" aria-label="Следующая неделя"><svg viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></div>
+    <div class="wk" style="--n:${nd}"><div></div>`;
+  cols.forEach((c) => (h += `<button class="wh ${iso(c.d) === tk ? "today" : ""}" data-d="${iso(c.d)}"><small>${DOW[(c.d.getDay() + 6) % 7]}</small><b>${c.d.getDate()}</b>${c.hol ? "🏖️" : ""}</button>`));
+  if (!rows) h += `<div class="wempty" style="grid-column:1/-1">На этой неделе уроков нет</div>`;
+  for (let r = 0; r < rows; r++) {
+    h += `<div class="wt"><b>${bells[r] ? fmt(bells[r].start) : ""}</b><span>${r + 1}</span></div>`;
+    cols.forEach((c) => {
+      const l = c.ls.find((x) => x.idx === r);
+      if (!l) { h += `<div class="cell empty0"></div>`; return; }
+      const s = sj(l.subj), cur = iso(c.d) === tk && !l.cancelled && m >= l.start && m < l.end;
+      h += `<div class="cell ${cur ? "cur" : ""} ${l.cancelled ? "cx" : ""} ${ed ? "ed" : ""}" ${ed ? `data-d="${iso(c.d)}" data-i="${r}" role="button" tabindex="0"` : ""} style="--tc:${s.c}">
+        <span class="ce">${s.e}</span><span class="cn">${esc(s.ru)}</span><span class="cr">${l.cancelled ? "отмена" : esc(l.room)}${l.replaced && !l.cancelled ? " •" : ""}</span></div>`;
+    });
+  }
+  return h + "</div>";
+}
+
+let view = "day";
 function render() {
-  const n = nowInfo();
   const t = new Date();
-  $("#app").innerHTML = `<header class="top"><div><h1>Главная</h1><div class="sub">${DOWL[(t.getDay() + 6) % 7][0].toUpperCase() + DOWL[(t.getDay() + 6) % 7].slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
-    <button class="round" id="gear" aria-label="Настройки">${GEAR}</button></header>
-    <div class="cols"><div class="l">${hero(n)}${strip()}</div><div class="r">${list(n)}${hwHtml()}
+  const dn = DOWL[(t.getDay() + 6) % 7];
+  let body;
+  if (view === "week") body = `<div class="wkwrap">${weekHtml()}</div><p class="note">${canEdit() ? "Нажмите на урок, чтобы заменить, отменить или поправить его." : "Это расписание класса, его правят создатель и редакторы."}</p>`;
+  else body = `<div class="cols"><div class="l">${hero(nowInfo())}${strip()}</div><div class="r">${list()}${hwHtml()}
     <p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div></div>`;
+  $("#app").innerHTML = `<header class="top"><div><h1>${view === "week" ? "Неделя" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
+    <button class="round" id="gear" aria-label="Настройки">${GEAR}</button></header>
+    <div class="seg vseg" role="tablist"><button data-v="day" class="${view === "day" ? "on" : ""}" role="tab">День</button><button data-v="week" class="${view === "week" ? "on" : ""}" role="tab">Неделя</button></div>${body}`;
   $("#gear").onclick = openSettings;
+  document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
+    view = b.dataset.v;
+    if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
+    render();
+  }));
   const add = $("#hwadd"); if (add) add.onclick = openHw;
   const cfg = $("#hwcfg"); if (cfg) cfg.onclick = openSettings;
   document.querySelectorAll(".hwdel").forEach((b) => (b.onclick = async () => { b.disabled = true; try { await rpc("delete_hw", { p_token: cls.token, p_id: b.dataset.id }); } catch {} sync(); }));
   document.querySelectorAll(".day").forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
+  document.querySelectorAll(".row.ed").forEach((r) => (r.onclick = () => openLesson(new Date(sel + "T12:00:00"), +r.dataset.i)));
+  const al = $("#addl"); if (al) al.onclick = () => openLesson(new Date(sel + "T12:00:00"), lessonsOf(new Date(sel + "T12:00:00"), true).length);
+  document.querySelectorAll(".cell.ed").forEach((c) => (c.onclick = () => openLesson(new Date(c.dataset.d + "T12:00:00"), +c.dataset.i)));
+  document.querySelectorAll(".wh").forEach((b) => (b.onclick = () => { sel = b.dataset.d; view = "day"; render(); }));
+  const wp = $("#wp"), wn = $("#wn"), wt = $("#wt");
+  if (wp) wp.onclick = () => { weekShift--; render(); };
+  if (wn) wn.onclick = () => { weekShift++; render(); };
+  if (wt) wt.onclick = () => { weekShift = 0; render(); };
 }
 
 /* ---------- общий класс (Supabase) ---------- */
@@ -206,7 +269,7 @@ const device = () => {
 };
 const MSG = {
   bad_code: "Неверный код класса", banned: "Создатель класса закрыл вам вход", rate: "Слишком много попыток, подождите минуту",
-  full: "Достигнут лимит класса", bad_initials: "Нужны ровно две буквы: первая буква имени и первая буква фамилии",
+  full: "Достигнут лимит класса", not_editor: "Править расписание могут создатель и редакторы", bad_initials: "Нужны ровно две буквы: первая буква имени и первая буква фамилии",
   not_member: "Вас нет в этом классе", not_owner: "Это может сделать только создатель", bad_data: "Неверные данные",
   try_again: "Не получилось, попробуйте ещё раз", owner_cannot_leave: "Создатель не может выйти из класса",
 };
@@ -224,10 +287,12 @@ async function rpc(fn, args) {
 /** Данные класса с сервера → в состояние страницы (расписание общее, замены пока не поддерживаются). */
 function applyData(d) {
   const c = d.class;
-  cls = { ...cls, code: c.code, owner: c.owner, initials: c.initials, homework: d.homework || [], at: Date.now() };
+  cls = { ...cls, code: c.code, owner: c.owner, editor: !!c.editor, initials: c.initials, homework: d.homework || [], at: Date.now() };
   const week = Array.isArray(c.week) ? c.week.slice(0, 6) : [];
   while (week.length < 6) week.push([]);
-  st = { ...st, grade: c.grade, program: c.program, shift: c.shift, six: c.six, week, overrides: [], setup: true };
+  const ov = (d.overrides || []).filter((o) => o && typeof o.week === "string" && Number.isInteger(o.day) && Number.isInteger(o.idx));
+  st = { ...st, grade: c.grade, program: c.program, shift: c.shift, six: c.six, week, overrides: ov,
+    bells: Array.isArray(c.bells) ? c.bells : [], custom: Array.isArray(c.custom) ? c.custom : [], setup: true };
   save(); saveCls();
 }
 let syncing = false;
@@ -274,6 +339,7 @@ function openSettings() {
       <div class="fld"><span class="l">Смена</span><div class="seg"><button data-s="1" class="${d.shift === 1 ? "on" : ""}">1 смена</button><button data-s="2" class="${d.shift === 2 ? "on" : ""}">2 смена</button></div></div>
       <div class="sw"><span>Учёба по субботам</span><button class="tg ${d.six ? "on" : ""}" id="six" role="switch" aria-checked="${d.six}" aria-label="Учёба по субботам"></button></div>
       <button class="btn" id="ok">Применить и создать расписание</button>
+      ${editBlock()}
       <div class="cap sheetcap">Общий класс</div>
       <p class="hint">Создайте класс, чтобы друзья видели то же расписание и общую домашку, или войдите по коду.</p>
       <button class="btn" id="mk">Создать класс</button><button class="btn ghost" id="jn">Войти по коду</button>`)
@@ -297,9 +363,15 @@ function classBlock() {
     <div class="codebox"><div class="code">${esc(cls.code || "…")}</div><div class="who">Вы: ${esc(cls.initials || "")}${cls.owner ? " · создатель" : ""}</div></div>
     <div class="two"><button class="btn ghost" id="cpc">Скопировать код</button><button class="btn ghost" id="cpl">Скопировать ссылку</button></div>
     <p class="hint">Класс виден всем, у кого есть код. Не отправляйте его посторонним.</p>
-    ${cls.owner ? `<button class="btn ghost" id="mem">Участники и доступ</button>` : `<button class="btn ghost danger" id="lv">Выйти из класса</button>`}`;
+    ${cls.owner ? `<button class="btn ghost" id="mem">Участники и доступ</button>` : `<button class="btn ghost danger" id="lv">Выйти из класса</button>`}
+    ${canEdit() ? editBlock() : `<p class="hint">Расписание класса правят создатель и редакторы.</p>`}`;
+}
+function editBlock() {
+  return `<div class="cap sheetcap">Расписание</div><div class="two"><button class="btn ghost" id="bl">Время звонков</button><button class="btn ghost" id="cu">Свои предметы</button></div>`;
 }
 function bindClass(el, redraw, close) {
+  const bl = el.querySelector("#bl"); if (bl) bl.onclick = () => { close(); openBells(); };
+  const cu = el.querySelector("#cu"); if (cu) cu.onclick = () => { close(); openCustom(); };
   if (!cls) return;
   const flash = async (btn, text) => { const o = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = o), 1400); };
   const c1 = el.querySelector("#cpc"); if (c1) c1.onclick = async () => flash(c1, (await copyText(cls.code)) ? "Скопировано" : "Выделите и скопируйте");
@@ -327,7 +399,7 @@ function openCreate(d) {
         const ini = initialsOf(val); if (!ini) { err = MSG.bad_initials; redraw(); return; }
         busy = true; err = ""; redraw();
         try {
-          const r = await rpc("create_class", { p_initials: ini, p_device: device(), p_grade: st.grade, p_program: st.program, p_shift: st.shift, p_six: st.six, p_week: st.week });
+          const r = await rpc("create_class", { p_initials: ini, p_device: device(), p_grade: st.grade, p_program: st.program, p_shift: st.shift, p_six: st.six, p_week: st.week, p_bells: bellsFor(), p_custom: st.custom || [] });
           cls = { token: r.token }; applyData({ class: r.class, homework: [] }); close(); render(); openSettings();
         } catch (e) { busy = false; err = msgOf(e); redraw(); }
       };
@@ -367,9 +439,9 @@ function openMembers() {
   openSheet((redraw, close) => {
     if (list === null && !err) load(redraw);
     return {
-      html: `<h2>Участники</h2><p class="hint">Код: <b class="mono">${esc(cls.code)}</b>. Удалённый человек не сможет войти снова с этого устройства. Чтобы закрыть вход полностью, смените код.</p>
+      html: `<h2>Участники</h2><p class="hint">Код: <b class="mono">${esc(cls.code)}</b>. Редакторы могут менять расписание и ставить замены. Удалённый человек не сможет войти снова с этого устройства. Чтобы закрыть вход полностью, смените код.</p>
         ${err ? `<p class="err">${esc(err)}</p>` : ""}
-        <div class="group mem">${list === null ? `<div class="empty">Загружаю…</div>` : list.map((m) => `<div class="row"><div class="rn"><b>${esc(m.initials)}${m.owner ? " · создатель" : ""}</b><span>вошёл ${ago(m.joined)} · был ${ago(m.seen)}</span></div>${m.owner ? "" : `<button class="small danger" data-k="${m.id}">Удалить</button>`}</div>`).join("")}</div>
+        <div class="group mem">${list === null ? `<div class="empty">Загружаю…</div>` : list.map((m) => `<div class="row"><div class="rn"><b>${esc(m.initials)}${m.owner ? " · создатель" : ""}</b><span>вошёл ${ago(m.joined)} · был ${ago(m.seen)}</span></div>${m.owner ? "" : `<div class="acts"><button class="small" data-e="${m.id}" data-on="${m.editor ? 0 : 1}">${m.editor ? "Редактор ✓" : "Сделать редактором"}</button><button class="small danger" data-k="${m.id}">Удалить</button></div>`}</div>`).join("")}</div>
         ${newCode ? `<p class="hint">Новый код: <b class="mono">${esc(newCode)}</b></p>` : ""}
         <button class="btn ghost" id="cc">Сменить код</button><button class="btn ghost" id="no">Закрыть</button>`,
       bind(el) {
@@ -377,6 +449,11 @@ function openMembers() {
         el.querySelectorAll("[data-k]").forEach((b) => (b.onclick = async () => {
           if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Точно?"; return; }
           try { await rpc("kick_member", { p_token: cls.token, p_member: b.dataset.k }); } catch (e) { err = msgOf(e); }
+          list = null; load(redraw);
+        }));
+        el.querySelectorAll("[data-e]").forEach((b) => (b.onclick = async () => {
+          b.disabled = true;
+          try { await rpc("set_editor", { p_token: cls.token, p_member: b.dataset.e, p_on: b.dataset.on === "1" }); } catch (e) { err = msgOf(e); }
           list = null; load(redraw);
         }));
         const cc = el.querySelector("#cc");
@@ -388,6 +465,144 @@ function openMembers() {
       },
     };
   });
+}
+
+/* ---------- правка расписания ---------- */
+/** Сохранить постоянное расписание: в классе — на сервер, без класса — только здесь. */
+async function applySchedule(week, bells, custom) {
+  if (cls) { await rpc("save_schedule", { p_token: cls.token, p_week: week, p_bells: bells, p_custom: custom }); await sync(); }
+  else { st = { ...st, week, bells, custom }; save(); render(); }
+}
+/** Замена на неделю: subj === undefined — убрать замену, null — отменить урок, строка — заменить. */
+async function applyOverride(wk, day, idx, subj, room) {
+  if (cls) {
+    if (subj === undefined) await rpc("clear_override", { p_token: cls.token, p_week: wk, p_day: day, p_idx: idx });
+    else await rpc("set_override", { p_token: cls.token, p_week: wk, p_day: day, p_idx: idx, p_subj: subj, p_room: room || "" });
+    await sync();
+  } else {
+    const rest = st.overrides.filter((o) => !(o.week === wk && o.day === day && o.idx === idx));
+    st = { ...st, overrides: subj === undefined ? rest : [...rest, { week: wk, day, idx, lesson: subj === null ? null : { subj, room: room || "" } }] };
+    save(); render();
+  }
+}
+const copyWeek = () => st.week.map((d) => d.map((l) => ({ ...l })));
+const subjOptions = (extra) => {
+  const ids = [...((PROG[st.program] || PROG.kz)[st.grade] || []), ...(st.custom || []).map((c) => c.id)];
+  if (extra && !ids.includes(extra)) ids.unshift(extra);
+  return [...new Set(ids)].filter((id) => BY[id]);
+};
+
+function openLesson(date, idx) {
+  const dow = (date.getDay() + 6) % 7, wk = iso(mondayOf(date));
+  const base = (st.week[dow] || [])[idx] || null;
+  const ov = st.overrides.find((o) => o.week === wk && o.day === dow && o.idx === idx) || null;
+  const cur = ov ? ov.lesson : base;
+  let mode = base ? "week" : "perm";                        // новый урок можно добавить только в постоянное расписание
+  let subj = (cur && cur.subj) || (base && base.subj) || subjOptions()[0], room = cur ? cur.room || "" : (BY[subj] || {}).r || "";
+  let err = "", busy = false;
+  const dtitle = `${DOW[dow]}, ${date.getDate()} ${MON[date.getMonth()]}`;
+  const run = (fn) => async () => { busy = true; err = ""; redraw0(); try { await fn(); close0(); } catch (e) { busy = false; err = msgOf(e); redraw0(); } };
+  let redraw0, close0;
+  openSheet((redraw, close) => {
+    redraw0 = redraw; close0 = close;
+    const opts = subjOptions(subj).map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("");
+    const wkBtns = mode === "week" ? `
+      ${cur ? `<button class="btn" id="sv" ${busy ? "disabled" : ""}>Заменить на эту неделю</button>` : ""}
+      ${!cur && ov ? `<button class="btn" id="sv" ${busy ? "disabled" : ""}>Вернуть урок на эту неделю</button>` : ""}
+      ${cur ? `<button class="btn ghost danger" id="cx" ${busy ? "disabled" : ""}>Отменить урок на эту неделю</button>` : ""}
+      ${ov ? `<button class="btn ghost" id="rs" ${busy ? "disabled" : ""}>Вернуть как в расписании</button>` : ""}` : `
+      <button class="btn" id="sv" ${busy ? "disabled" : ""}>${base ? "Сохранить в расписании" : "Добавить урок"}</button>
+      ${base ? `<button class="btn ghost danger" id="rm" ${busy ? "disabled" : ""}>Убрать урок из расписания</button>` : ""}`;
+    return {
+      html: `<h2>Урок ${idx + 1}</h2><p class="hint">${dtitle}${ov ? (ov.lesson ? " · на эту неделю заменён" : " · на эту неделю отменён") : ""}</p>
+        ${base ? `<div class="seg"><button data-m="week" class="${mode === "week" ? "on" : ""}">Только эта неделя</button><button data-m="perm" class="${mode === "perm" ? "on" : ""}">Каждую неделю</button></div>` : ""}
+        ${mode === "week" && !cur ? "" : `<div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp">${opts}</select></div>
+        <div class="fld"><label for="rmt">Кабинет</label><input id="rmt" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div>`}
+        ${err ? `<p class="err">${esc(err)}</p>` : ""}${wkBtns}<button class="btn ghost" id="no">Закрыть</button>`,
+      bind(el) {
+        el.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { mode = b.dataset.m; redraw(); }));
+        const sjE = el.querySelector("#sj"), rmE = el.querySelector("#rmt");
+        if (sjE) sjE.onchange = () => { subj = sjE.value; room = (BY[subj] || {}).r || ""; rmE.value = room; };
+        if (rmE) rmE.oninput = () => (room = rmE.value.trim().slice(0, 20));
+        el.querySelector("#no").onclick = close;
+        const sv = el.querySelector("#sv"), cx = el.querySelector("#cx"), rs = el.querySelector("#rs"), rm = el.querySelector("#rm");
+        if (sv) sv.onclick = run(async () => {
+          if (mode === "week") { await applyOverride(wk, dow, idx, subj, room); return; }
+          const w = copyWeek(); while (w.length < 6) w.push([]);
+          if (idx > w[dow].length) throw Object.assign(new Error("bad"), { code: "bad_data" });
+          w[dow][idx] = { subj, room }; await applySchedule(w, bellsFor(), st.custom || []);
+        });
+        if (cx) cx.onclick = run(() => applyOverride(wk, dow, idx, null, ""));
+        if (rs) rs.onclick = run(() => applyOverride(wk, dow, idx, undefined));
+        if (rm) rm.onclick = run(async () => { const w = copyWeek(); w[dow].splice(idx, 1); await applySchedule(w, bellsFor(), st.custom || []); });
+      },
+    };
+  });
+}
+
+const hhmm = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const toMin = (v) => { const p = /^(\d{1,2}):(\d{2})$/.exec(v || ""); return p ? +p[1] * 60 + +p[2] : null; };
+
+function openBells() {
+  let b = bellsFor().map((x) => ({ ...x })), err = "", busy = false;
+  openSheet((redraw, close) => ({
+    html: `<h2>Время звонков</h2><p class="hint">${st.shift} смена. Изменения увидит весь класс.</p>
+      <div class="group mem">${b.map((x, i) => `<div class="row bellrow"><span class="num" style="width:22px;text-align:left">${i + 1}</span>
+        <input class="inp tin" type="time" data-s="${i}" value="${hhmm(x.start)}"><span class="dash">–</span><input class="inp tin" type="time" data-e="${i}" value="${hhmm(x.end)}"></div>`).join("")}</div>
+      <div class="two"><button class="btn ghost" id="ad" ${b.length >= 12 ? "disabled" : ""}>+ Урок</button><button class="btn ghost" id="dl" ${b.length <= 1 ? "disabled" : ""}>− Последний</button></div>
+      <button class="btn ghost" id="df">Сбросить на обычные звонки</button>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="sv" ${busy ? "disabled" : ""}>${busy ? "Сохраняю…" : "Сохранить"}</button><button class="btn ghost" id="no">Отмена</button>`,
+    bind(el) {
+      el.querySelectorAll("[data-s]").forEach((i) => (i.onchange = () => { const v = toMin(i.value); if (v !== null) b[+i.dataset.s].start = v; }));
+      el.querySelectorAll("[data-e]").forEach((i) => (i.onchange = () => { const v = toMin(i.value); if (v !== null) b[+i.dataset.e].end = v; }));
+      el.querySelector("#ad").onclick = () => { const l = b[b.length - 1]; const s0 = Math.min(l.end + 10, 1380); b.push({ start: s0, end: Math.min(s0 + 45, 1439) }); redraw(); };
+      el.querySelector("#dl").onclick = () => { b.pop(); redraw(); };
+      el.querySelector("#df").onclick = () => { b = bellsOf(st.shift).map((x) => ({ ...x })); redraw(); };
+      el.querySelector("#no").onclick = close;
+      el.querySelector("#sv").onclick = async () => {
+        if (b.some((x, i) => x.end <= x.start || (i && x.start < b[i - 1].end))) { err = "Каждый урок должен кончаться позже начала и идти после предыдущего"; redraw(); return; }
+        busy = true; err = ""; redraw();
+        try { await applySchedule(st.week, b, st.custom || []); close(); } catch (e) { busy = false; err = msgOf(e); redraw(); }
+      };
+    },
+  }));
+}
+
+const PALETTE = ["#FF9F0A", "#FF453A", "#FF375F", "#BF5AF2", "#5E5CE6", "#0A84FF", "#32ADE6", "#30B0C7", "#30D158", "#8E8E93"];
+function openCustom() {
+  let name = "", emo = "📘", color = PALETTE[0], room = "", err = "", busy = false;
+  const used = (id) => st.week.some((d) => d.some((l) => l.subj === id)) || st.overrides.some((o) => o.lesson && o.lesson.subj === id);
+  openSheet((redraw, close) => ({
+    html: `<h2>Свои предметы</h2><p class="hint">Предмет, которого нет в списке. Он появится у всех в классе.</p>
+      <div class="group mem">${(st.custom || []).length ? st.custom.map((c) => `<div class="row"><div class="tile" style="background:${c.c}33">${esc(c.e)}</div><div class="rn"><b>${esc(c.ru)}</b><span>${c.r ? "каб. " + esc(c.r) : "&nbsp;"}</span></div><button class="small danger" data-x="${esc(c.id)}">Удалить</button></div>`).join("") : `<div class="empty">Пока нет своих предметов</div>`}</div>
+      <div class="cap sheetcap">Новый предмет</div>
+      <div class="fld"><label for="nm">Название</label><input id="nm" class="inp" maxlength="40" autocomplete="off" value="${esc(name)}"></div>
+      <div class="two"><div class="fld"><label for="em">Эмодзи</label><input id="em" class="inp" maxlength="4" autocomplete="off" value="${esc(emo)}"></div>
+      <div class="fld"><label for="rr">Кабинет</label><input id="rr" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div></div>
+      <div class="fld"><span class="l">Цвет</span><div class="sw10">${PALETTE.map((c) => `<button data-c="${c}" class="dotc ${c === color ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div></div>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="ad" ${busy ? "disabled" : ""}>Добавить предмет</button><button class="btn ghost" id="no">Закрыть</button>`,
+    bind(el) {
+      const nm = el.querySelector("#nm"), em = el.querySelector("#em"), rr = el.querySelector("#rr");
+      nm.oninput = () => (name = nm.value); em.oninput = () => (emo = em.value); rr.oninput = () => (room = rr.value);
+      el.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { color = b.dataset.c; redraw(); }));
+      el.querySelector("#no").onclick = close;
+      el.querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => {
+        const id = b.dataset.x;
+        if (used(id)) { err = "Этот предмет стоит в расписании. Сначала уберите его оттуда."; redraw(); return; }
+        busy = true; try { await applySchedule(st.week, bellsFor(), st.custom.filter((c) => c.id !== id)); err = ""; } catch (e) { err = msgOf(e); } busy = false; redraw();
+      }));
+      el.querySelector("#ad").onclick = async () => {
+        const n = name.trim();
+        if (!n) { err = "Напишите название"; redraw(); return; }
+        if ((st.custom || []).length >= 40) { err = "Слишком много своих предметов"; redraw(); return; }
+        const id = "c_" + Math.random().toString(36).slice(2, 8);
+        busy = true; err = "";
+        try { await applySchedule(st.week, bellsFor(), [...(st.custom || []), { id, ru: n.slice(0, 40), e: ([...emo.trim()].slice(0, 2).join("") || "📘"), c: color, r: room.trim().slice(0, 20) }]); name = ""; emo = "📘"; room = ""; }
+        catch (e) { err = msgOf(e); }
+        busy = false; redraw();
+      };
+    },
+  }));
 }
 
 /* ---------- домашка ---------- */
