@@ -1,5 +1,5 @@
 // Офлайн: сохраняем файлы страницы, чтобы расписание открывалось без интернета.
-const V = "ss-web-5";
+const V = "ss-web-6";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.webmanifest", "icon.svg", "icon-180.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(V).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", (e) => {
