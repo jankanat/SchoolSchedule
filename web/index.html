@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
 <meta name="color-scheme" content="dark light">
+<meta name="darkreader-lock">
 <script>
 /* тема: system / dark / light; ставится до отрисовки, чтобы не мигало */
 (function () {
@@ -13,7 +14,8 @@
   window.applyTheme = function () {
     var p = window.themePref(), light = p === "light" || (p === "system" && mq && mq.matches);
     document.documentElement.setAttribute("data-theme", light ? "light" : "dark");
-    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", light ? "#f2f2f7" : "#000000");
+    var m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute("content", light ? "#f1f2f6" : "#000000");
+    var cs = document.querySelector('meta[name="color-scheme"]'); if (cs) cs.setAttribute("content", light ? "light" : "dark");
   };
   window.setTheme = function (v) { try { if (v === "system") localStorage.removeItem("ss_theme"); else localStorage.setItem("ss_theme", v); } catch (e) {} window.applyTheme(); };
   if (mq) (mq.addEventListener ? mq.addEventListener("change", window.applyTheme) : mq.addListener(window.applyTheme));
