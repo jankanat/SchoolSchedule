@@ -333,7 +333,7 @@ function openSheet(build) {
 function openSettings() {
   const d = { grade: st.grade, program: st.program, shift: st.shift, six: st.six };
   openSheet((redraw, close) => ({
-    html: `<h2>Настройки</h2>` + (cls ? classBlock() : `<p class="hint">Расписание создаётся по классу и программе. Потом его можно поправить.</p>
+    html: `<h2>Настройки</h2>` + themeBlock() + (cls ? classBlock() : `<p class="hint">Расписание создаётся по классу и программе. Потом его можно поправить.</p>
       <div class="fld"><span class="l">Класс</span><div class="grades">${[5,6,7,8,9,10,11].map((g) => `<button data-g="${g}" class="${d.grade === g ? "on" : ""}">${g}</button>`).join("")}</div></div>
       <div class="fld"><span class="l">Программа</span><div class="seg"><button data-p="kz" class="${d.program === "kz" ? "on" : ""}">Казахстан</button><button data-p="ru" class="${d.program === "ru" ? "on" : ""}">Россия</button></div></div>
       <div class="fld"><span class="l">Смена</span><div class="seg"><button data-s="1" class="${d.shift === 1 ? "on" : ""}">1 смена</button><button data-s="2" class="${d.shift === 2 ? "on" : ""}">2 смена</button></div></div>
@@ -348,6 +348,7 @@ function openSettings() {
       el.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { d.grade = +b.dataset.g; redraw(); }));
       el.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { d.program = b.dataset.p; redraw(); }));
       el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { d.shift = +b.dataset.s; redraw(); }));
+      el.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { window.setTheme(b.dataset.th); redraw(); }));
       const six = el.querySelector("#six"); if (six) six.onclick = () => { d.six = !d.six; redraw(); };
       const ok = el.querySelector("#ok"); if (ok) ok.onclick = () => { st = { ...fresh(d.grade, d.program, d.shift, d.six), setup: true }; save(); close(); render(); };
       el.querySelector("#no").onclick = close;
@@ -356,6 +357,11 @@ function openSettings() {
       bindClass(el, redraw, close);
     },
   }));
+}
+
+function themeBlock() {
+  const p = window.themePref ? window.themePref() : "system";
+  return `<div class="fld" style="margin-bottom:16px"><span class="l">Тема</span><div class="seg">${[["system", "Системная"], ["dark", "Тёмная"], ["light", "Светлая"]].map(([v, t]) => `<button data-th="${v}" class="${p === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
 }
 
 function classBlock() {
