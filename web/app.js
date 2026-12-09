@@ -243,9 +243,7 @@ function render() {
     if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
     render();
   }));
-  const add = $("#hwadd"); if (add) add.onclick = openHw;
-  const cfg = $("#hwcfg"); if (cfg) cfg.onclick = openSettings;
-  document.querySelectorAll(".hwdel").forEach((b) => (b.onclick = async () => { b.disabled = true; try { await rpc("delete_hw", { p_token: cls.token, p_id: b.dataset.id }); } catch {} sync(); }));
+  bindHw();
   document.querySelectorAll(".day").forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
   document.querySelectorAll(".row.ed").forEach((r) => (r.onclick = () => openLesson(new Date(sel + "T12:00:00"), +r.dataset.i)));
   const al = $("#addl"); if (al) al.onclick = () => openLesson(new Date(sel + "T12:00:00"), lessonsOf(new Date(sel + "T12:00:00"), true).length);
@@ -269,7 +267,7 @@ const device = () => {
 };
 const MSG = {
   bad_code: "Неверный код класса", banned: "Создатель класса закрыл вам вход", rate: "Слишком много попыток, подождите минуту",
-  full: "Достигнут лимит класса", not_editor: "Править расписание могут создатель и редакторы", bad_initials: "Нужны ровно две буквы: первая буква имени и первая буква фамилии",
+  full: "Достигнут лимит класса", hw_forbidden: "Это задание может править только автор или редактор", not_editor: "Править расписание могут создатель и редакторы", bad_initials: "Нужны ровно две буквы: первая буква имени и первая буква фамилии",
   not_member: "Вас нет в этом классе", not_owner: "Это может сделать только создатель", bad_data: "Неверные данные",
   try_again: "Не получилось, попробуйте ещё раз", owner_cannot_leave: "Создатель не может выйти из класса",
 };
@@ -293,14 +291,14 @@ function applyData(d) {
   const ov = (d.overrides || []).filter((o) => o && typeof o.week === "string" && Number.isInteger(o.day) && Number.isInteger(o.idx));
   st = { ...st, grade: c.grade, program: c.program, shift: c.shift, six: c.six, week, overrides: ov,
     bells: Array.isArray(c.bells) ? c.bells : [], custom: Array.isArray(c.custom) ? c.custom : [], setup: true };
-  save(); saveCls();
+  save(); saveCls(); pruneHw();
 }
 let syncing = false;
 async function sync() {
   if (!cls || syncing) return;
   syncing = true;
   try { applyData(await rpc("get_class", { p_token: cls.token })); }
-  catch (e) { if (e.code === "not_member") { cls = null; saveCls(); } }   // нет сети — остаются сохранённые данные
+  catch (e) { if (e.code === "not_member") { cls = null; saveCls(); pruneHw(); } }   // нет сети — остаются сохранённые данные
   syncing = false; render();
 }
 const initialsOf = (v) => { const x = String(v || "").replace(/[^\p{L}]/gu, ""); return [...x].length === 2 ? x : ""; };
@@ -386,7 +384,7 @@ function bindClass(el, redraw, close) {
   const lv = el.querySelector("#lv");
   if (lv) lv.onclick = () => {
     if (lv.dataset.sure !== "1") { lv.dataset.sure = "1"; lv.textContent = "Точно выйти?"; return; }
-    rpc("leave_class", { p_token: cls.token }).catch(() => {}); cls = null; saveCls(); close(); render();
+    rpc("leave_class", { p_token: cls.token }).catch(() => {}); cls = null; saveCls(); pruneHw(); close(); render();
   };
 }
 
@@ -616,40 +614,143 @@ function nextLessonDate(subj) {
   for (let i = 1; i <= 14; i++) { const d = addDays(new Date(), i); if (lessonsOf(d).some((l) => l.subj === subj)) return iso(d); }
   return iso(addDays(new Date(), 1));
 }
-function hwHtml() {
-  if (!cls) return `<div class="cap">Домашка</div><div class="group"><div class="empty">Общая домашка появится, когда вы создадите класс или войдёте по коду.<br><button class="link" id="hwcfg">Открыть настройки</button></div></div>`;
-  const today = iso(new Date());
-  const items = (cls.homework || []).filter((h) => !h.due || h.due >= today)
-    .sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999") || b.at.localeCompare(a.at));
-  let h = `<div class="cap capbtn"><span>Домашка · общая</span><button class="small" id="hwadd">+ Добавить</button></div><div class="group">`;
-  if (!items.length) h += `<div class="empty">Пока ничего не задано</div>`;
-  items.forEach((x) => {
-    const s = BY[x.subj] || { ru: x.subj, e: "📘", c: "#8E8E93" };
-    h += `<div class="row"><div class="tile" style="background:${s.c}33">${s.e}</div><div class="rn wrap"><b>${esc(s.ru)}${x.due ? `<em> · на ${shortDate(x.due)}</em>` : ""}</b><span>${esc(x.body)}</span><small>${esc(x.author)}</small></div>
-      ${x.mine || cls.owner ? `<button class="x hwdel" data-id="${x.id}" aria-label="Удалить">✕</button>` : ""}</div>`;
-  });
-  return h + "</div>";
+/* личное и «выполнено» живут только в этом браузере; общие задания приходят с сервера */
+const HK = "ss_hw_v1", PK = "ss_hwph_v1";
+let hwl = (() => { try { const j = JSON.parse(localStorage.getItem(HK)) || {}; return { mine: j.mine || [], done: j.done || {} }; } catch { return { mine: [], done: {} }; } })();
+let hph = (() => { try { return JSON.parse(localStorage.getItem(PK)) || {}; } catch { return {}; } })();
+const saveHw = () => { try { localStorage.setItem(HK, JSON.stringify(hwl)); } catch {} };
+const savePh = () => { try { localStorage.setItem(PK, JSON.stringify(hph)); return true; } catch { return false; } };
+let hwFilter = "all", hwScope = "class";
+/** убрать отметки и фото заданий, которых больше нет (удалили или вы вышли из класса) */
+function pruneHw() {
+  const ids = new Set([...hwl.mine.map((x) => x.id), ...((cls && cls.homework) || []).map((x) => x.id)]);
+  let a = false, b = false;
+  for (const k of Object.keys(hwl.done)) if (!ids.has(k)) { delete hwl.done[k]; a = true; }
+  for (const k of Object.keys(hph)) if (!ids.has(k)) { delete hph[k]; b = true; }
+  if (a) saveHw(); if (b) savePh();
 }
-function openHw() {
+function hwItems() {
+  const shared = ((cls && cls.homework) || []).map((x) => ({ ...x, kind: "class", can: !!(x.mine || cls.owner || cls.editor) }));
+  return [...hwl.mine.map((x) => ({ ...x, kind: "me", can: true })), ...shared];
+}
+function toggleDone(id) { if (hwl.done[id]) delete hwl.done[id]; else hwl.done[id] = 1; saveHw(); render(); }
+function hwHtml() {
+  const today = iso(new Date()), weekAgo = iso(addDays(new Date(), -7));
+  const f = cls ? hwFilter : "me";
+  const items = hwItems().filter((x) => (f === "all" || f === x.kind) && (!x.due || x.due >= today || (!hwl.done[x.id] && x.due >= weekAgo)))
+    .sort((a, b) => !!hwl.done[a.id] - !!hwl.done[b.id] || (a.due || "9999").localeCompare(b.due || "9999") || String(b.at).localeCompare(String(a.at)));
+  let h = `<div class="cap capbtn"><span>Домашка</span><button class="small" id="hwadd">+ Добавить</button></div>`;
+  if (cls) h += `<div class="seg hwseg" role="tablist">${[["all", "Всё"], ["me", "Личное"], ["class", "Класс"]].map(([k, t]) => `<button data-f="${k}" class="${f === k ? "on" : ""}" role="tab">${t}</button>`).join("")}</div>`;
+  h += `<div class="group" style="${cls ? "margin-top:10px" : ""}">`;
+  if (!items.length) h += `<div class="empty">${f === "class" ? "Общих заданий пока нет" : "Пока ничего не записано"}</div>`;
+  items.forEach((x) => {
+    const s = x.subj ? BY[x.subj] || { ru: x.subj, e: "📘", c: "#8E8E93" } : { ru: "Заметка", e: "📝", c: "#8E8E93" };
+    const done = !!hwl.done[x.id], late = x.due && x.due < today && !done, np = (hph[x.id] || []).length;
+    const who = x.kind === "class" ? `👥 ${esc(x.author || "класс")}` : "Личное";
+    h += `<div class="row hwrow ${done ? "hwdone" : ""}" data-id="${x.id}" data-k="${x.kind}"><button class="chk ${done ? "on" : ""}" data-id="${x.id}" aria-label="${done ? "Снять отметку" : "Выполнено"}"></button>
+      <div class="tile" style="background:${s.c}33">${s.e}</div><div class="rn wrap"><b>${esc(s.ru)}${x.due ? `<em> · на ${shortDate(x.due)}</em>` : ""}${late ? `<em class="late"> · просрочено</em>` : ""}</b><span>${esc(x.body)}</span><small>${who}${np ? ` · 📷 ${np}` : ""}</small></div></div>`;
+  });
+  h += "</div>";
+  if (!cls) h += `<p class="note">Задания видите только вы. <button class="link" id="hwcfg" style="padding:0">Создайте класс или войдите по коду</button>, и домашку можно будет вести вместе.</p>`;
+  return h;
+}
+function bindHw() {
+  const add = $("#hwadd"); if (add) add.onclick = () => openHw();
+  const cfg = $("#hwcfg"); if (cfg) cfg.onclick = openSettings;
+  document.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => { hwFilter = b.dataset.f; render(); }));
+  const byId = (id) => hwItems().find((x) => x.id === id);
+  let swiped = 0;
+  document.querySelectorAll(".chk").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); toggleDone(b.dataset.id); }));
+  document.querySelectorAll(".hwrow").forEach((row) => {
+    row.onclick = () => { if (Date.now() - swiped < 400) return; const it = byId(row.dataset.id); if (it) openHw(it); };
+    let x0 = 0, y0 = 0, dx = 0, on = false;
+    row.addEventListener("touchstart", (e) => { const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; on = true; }, { passive: true });
+    row.addEventListener("touchmove", (e) => {
+      if (!on) return; const t = e.touches[0]; dx = t.clientX - x0;
+      if (Math.abs(t.clientY - y0) > Math.abs(dx)) { on = false; row.style.transform = ""; return; }
+      row.style.transform = dx < 0 ? `translateX(${Math.max(dx, -120)}px)` : "";
+    }, { passive: true });
+    row.addEventListener("touchend", () => {
+      row.style.transform = "";
+      if (on && dx < -90) { swiped = Date.now(); toggleDone(row.dataset.id); }
+      on = false;
+    });
+  });
+}
+const MAXPH = 3;
+function shrink(file) {
+  return new Promise((ok, no) => {
+    const u = URL.createObjectURL(file), im = new Image();
+    im.onload = () => {
+      const k = Math.min(1, 1100 / Math.max(im.width, im.height)), c = document.createElement("canvas");
+      c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.6));
+    };
+    im.onerror = () => { URL.revokeObjectURL(u); no(); }; im.src = u;
+  });
+}
+/** item не задан — новое задание, иначе правка/просмотр */
+function openHw(item) {
+  const edit = !!item, ro = edit && !item.can;
   const subjs = [...new Set(st.week.flat().map((l) => l.subj))].filter((id) => BY[id]);
-  let subj = subjs[0], body = "", due = subj ? nextLessonDate(subj) : iso(addDays(new Date(), 1)), err = "", busy = false;
+  if (edit && item.subj && BY[item.subj] && !subjs.includes(item.subj)) subjs.push(item.subj);
+  let scope = edit ? item.kind : cls ? hwScope : "me";
+  let subj = edit ? item.subj : subjs[0] || "", body = edit ? item.body : "";
+  let due = edit ? item.due || "" : subj ? nextLessonDate(subj) : iso(addDays(new Date(), 1));
+  let ph = edit ? [...(hph[item.id] || [])] : [], err = "", busy = false, big = -1, sure = false;
   openSheet((redraw, close) => ({
-    html: `<h2>Новая домашка</h2>
-      <div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp">${subjs.map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("")}</select></div>
-      <div class="fld"><label for="bd">Что задали</label><textarea id="bd" class="inp" rows="3" maxlength="500" placeholder="Например, № 123, 124, стр. 45">${esc(body)}</textarea></div>
-      <div class="fld"><label for="du">На какую дату</label><input id="du" class="inp" type="date" value="${due}"></div>
-      <p class="hint">Запись увидят все в классе. Подпись: ${esc(cls.initials || "")}.</p>
-      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? "Сохраняю…" : "Записать"}</button><button class="btn ghost" id="no">Отмена</button>`,
+    html: `<h2>${edit ? (ro ? "Задание класса" : "Править задание") : "Новая домашка"}</h2>
+      ${!edit && cls ? `<div class="seg" style="margin-top:14px">${[["me", "Только мне"], ["class", "Всему классу"]].map(([k, t]) => `<button data-sc="${k}" class="${scope === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
+      <div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp" ${ro ? "disabled" : ""}>${scope === "me" ? `<option value="" ${!subj ? "selected" : ""}>📝 Без предмета (заметка)</option>` : ""}${subjs.map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("")}</select></div>
+      <div class="fld"><label for="bd">Что задали</label><textarea id="bd" class="inp" rows="3" maxlength="500" ${ro ? "disabled" : ""} placeholder="Например, № 123, 124, стр. 45">${esc(body)}</textarea></div>
+      <div class="fld"><label for="du">На какую дату</label><input id="du" class="inp" type="date" value="${due}" ${ro ? "disabled" : ""}></div>
+      <div class="fld"><span class="l">Фото (${ph.length}/${MAXPH})</span><div class="phs">${ph.map((u, i) => `<div class="ph"><img src="${u}" data-big="${i}" alt="Фото ${i + 1}"><button class="phx" data-rm="${i}" aria-label="Убрать фото">✕</button></div>`).join("")}${ph.length < MAXPH ? `<button class="ph add" id="pa" aria-label="Добавить фото">＋</button>` : ""}</div>
+        <input id="pf" type="file" accept="image/*" multiple hidden></div>
+      <p class="hint">${ro ? "Править это задание может его автор или редактор класса. " : scope === "class" ? `Текст увидят все в классе, подпись: ${esc(cls.initials || "")}. ` : "Это задание видите только вы. "}Фото хранятся только на этом устройстве, одноклассникам они не видны.</p>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? "Сохраняю…" : edit ? "Сохранить" : "Записать"}</button>
+      ${edit && !ro ? `<button class="btn ghost ${sure ? "danger" : ""}" id="del" ${busy ? "disabled" : ""}>${sure ? "Точно удалить?" : "Удалить"}</button>` : ""}<button class="btn ghost" id="no">${edit ? "Закрыть" : "Отмена"}</button>
+      ${big >= 0 ? `<div class="phbig" id="pb"><img src="${ph[big]}" alt="Фото"></div>` : ""}`,
     bind(el) {
       const sj = el.querySelector("#sj"), bd = el.querySelector("#bd"), du = el.querySelector("#du");
-      sj.onchange = () => { subj = sj.value; due = nextLessonDate(subj); du.value = due; };
+      el.querySelectorAll("[data-sc]").forEach((b) => (b.onclick = () => { scope = b.dataset.sc; hwScope = scope; if (scope === "class" && !subj) { subj = subjs[0] || ""; due = subj ? nextLessonDate(subj) : due; } redraw(); }));
+      sj.onchange = () => { subj = sj.value; if (!edit || due === "") due = subj ? nextLessonDate(subj) : due; du.value = due; };
       bd.oninput = () => (body = bd.value); du.onchange = () => (due = du.value);
       el.querySelector("#no").onclick = close;
-      el.querySelector("#go").onclick = async () => {
-        if (!body.trim()) { err = "Напишите, что задали"; redraw(); return; }
+      const pa = el.querySelector("#pa"), pf = el.querySelector("#pf");
+      if (pa) pa.onclick = () => pf.click();
+      pf.onchange = async () => {
+        err = "";
+        for (const f of [...pf.files].slice(0, MAXPH - ph.length)) { try { ph.push(await shrink(f)); } catch { err = "Не удалось открыть это фото"; } }
+        redraw();
+      };
+      el.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { ph.splice(+b.dataset.rm, 1); redraw(); }));
+      el.querySelectorAll("[data-big]").forEach((i) => (i.onclick = () => { big = +i.dataset.big; redraw(); }));
+      const pb = el.querySelector("#pb"); if (pb) pb.onclick = () => { big = -1; redraw(); };
+      const del = el.querySelector("#del");
+      if (del) del.onclick = async () => {
+        if (!sure) { sure = true; redraw(); return; }
         busy = true; err = ""; redraw();
-        try { await rpc("add_hw", { p_token: cls.token, p_subj: subj, p_body: body, p_due: due || null }); close(); sync(); }
-        catch (e) { busy = false; err = msgOf(e); redraw(); }
+        try {
+          if (item.kind === "class") await rpc("delete_hw", { p_token: cls.token, p_id: item.id });
+          else hwl.mine = hwl.mine.filter((x) => x.id !== item.id);
+          delete hwl.done[item.id]; delete hph[item.id]; saveHw(); savePh(); close(); render(); if (cls) sync();
+        } catch (e) { busy = false; sure = false; err = msgOf(e); redraw(); }
+      };
+      el.querySelector("#go").onclick = async () => {
+        if (!ro && !body.trim()) { err = "Напишите, что задали"; redraw(); return; }
+        busy = true; err = ""; redraw();
+        let id = edit ? item.id : null;
+        try {
+          if (scope === "me" && !ro) {
+            const rec = { subj: subj || "", body: body.trim(), due: due || "" };
+            if (edit) Object.assign(hwl.mine.find((x) => x.id === id) || {}, rec);
+            else { id = crypto.randomUUID(); hwl.mine.push({ id, ...rec, at: new Date().toISOString() }); }
+          } else if (!ro && edit) await rpc("update_hw", { p_token: cls.token, p_id: id, p_subj: subj, p_body: body.trim(), p_due: due || null });
+          else if (!ro) { const r = await rpc("add_hw", { p_token: cls.token, p_subj: subj, p_body: body.trim(), p_due: due || null }); id = r && r.id; }
+          const before = hph[id]; if (ph.length) hph[id] = ph; else delete hph[id];
+          if (id && !savePh()) { if (before) hph[id] = before; else delete hph[id]; busy = false; err = "На устройстве не хватило места для фото"; redraw(); return; }
+          saveHw(); close(); render(); if (cls) sync();
+        } catch (e) { busy = false; err = msgOf(e); redraw(); }
       };
     },
   }));

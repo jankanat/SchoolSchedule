@@ -298,7 +298,27 @@ declare m public.members; isowner boolean;
 begin
   m := public._me(p_token);
   select owner_member = m.id into isowner from public.classes where id = m.class_id;
-  delete from public.homework where id = p_id and class_id = m.class_id and (member_id = m.id or isowner);
+  delete from public.homework
+   where id = p_id and class_id = m.class_id and (member_id = m.id or m.is_editor or isowner);
+end
+$$;
+
+-- править задание: автор, редакторы и владелец класса
+create or replace function public.update_hw(p_token text, p_id uuid, p_subj text, p_body text, p_due date) returns void
+language plpgsql security definer set search_path = '' as
+$$
+declare m public.members; isowner boolean; n int;
+begin
+  m := public._me(p_token);
+  p_subj := btrim(coalesce(p_subj, '')); p_body := btrim(coalesce(p_body, ''));
+  if char_length(p_subj) not between 1 and 40 or char_length(p_body) not between 1 and 500 then
+    raise exception 'bad_data';
+  end if;
+  select owner_member = m.id into isowner from public.classes where id = m.class_id;
+  update public.homework set subj = p_subj, body = p_body, due = p_due
+   where id = p_id and class_id = m.class_id and (member_id = m.id or m.is_editor or isowner);
+  get diagnostics n = row_count;
+  if n = 0 then raise exception 'hw_forbidden'; end if;
 end
 $$;
 
@@ -425,14 +445,14 @@ $$;
 -- ---------- разрешить странице вызывать только эти функции ----------
 revoke execute on function
   public.create_class(text, text, int, text, int, boolean, jsonb, jsonb, jsonb), public.join_class(text, text, text),
-  public.get_class(text), public.add_hw(text, text, text, date), public.delete_hw(text, uuid),
+  public.get_class(text), public.add_hw(text, text, text, date), public.delete_hw(text, uuid), public.update_hw(text, uuid, text, text, date),
   public.list_members(text), public.kick_member(text, uuid), public.change_code(text), public.leave_class(text),
   public.set_editor(text, uuid, boolean), public.save_schedule(text, jsonb, jsonb, jsonb),
   public.set_override(text, date, int, int, text, text), public.clear_override(text, date, int, int)
   from public;
 grant execute on function
   public.create_class(text, text, int, text, int, boolean, jsonb, jsonb, jsonb), public.join_class(text, text, text),
-  public.get_class(text), public.add_hw(text, text, text, date), public.delete_hw(text, uuid),
+  public.get_class(text), public.add_hw(text, text, text, date), public.delete_hw(text, uuid), public.update_hw(text, uuid, text, text, date),
   public.list_members(text), public.kick_member(text, uuid), public.change_code(text), public.leave_class(text),
   public.set_editor(text, uuid, boolean), public.save_schedule(text, jsonb, jsonb, jsonb),
   public.set_override(text, date, int, int, text, text), public.clear_override(text, date, int, int)
