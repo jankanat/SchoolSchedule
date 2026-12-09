@@ -45,8 +45,12 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: SchoolSchedule сборка ${{ github.run_number }}
-          prerelease: true
+          name: SchoolSchedule BETA, сборка ${{ github.run_number }}
+          # GitHub не ставит метку Latest на пре-релизы, поэтому сборка — обычный
+          # релиз с пометкой BETA в названии, а рендеры остаются пре-релизами
+          prerelease: false
+          make_latest: true
+          body: "Бета-версия. APK — файл SchoolSchedule-${{ github.run_number }}.apk ниже."
           files: SchoolSchedule-${{ github.run_number }}.apk
 
   render-check:
