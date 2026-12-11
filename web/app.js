@@ -166,7 +166,7 @@ function hero(n) {
 function strip() {
   const mon = addDays(mondayOf(new Date()), weekShift * 7);
   const today = iso(new Date());
-  let h = '<div class="days" role="tablist" aria-label="Дни недели">';
+  let h = '<div class="days" data-k="days" role="tablist" aria-label="Дни недели">';
   for (let i = 0; i < days(); i++) {
     const d = addDays(mon, i), k = iso(d), has = lessonsOf(d).length > 0 && !holidayOn(d);
     h += `<button class="day ${k === sel ? "on" : ""} ${k === today ? "today" : ""} ${has ? "has" : ""}" role="tab" aria-selected="${k === sel}" data-d="${k}">
@@ -236,7 +236,7 @@ function render() {
     <p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div></div>`;
   $("#app").innerHTML = `<header class="top"><div><h1>${view === "week" ? "Неделя" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
     <button class="round" id="gear" aria-label="Настройки">${GEAR}</button></header>
-    <div class="seg vseg" role="tablist"><button data-v="day" class="${view === "day" ? "on" : ""}" role="tab">День</button><button data-v="week" class="${view === "week" ? "on" : ""}" role="tab">Неделя</button></div>${body}`;
+    <div class="seg vseg" data-k="view" role="tablist"><button data-v="day" class="${view === "day" ? "on" : ""}" role="tab">День</button><button data-v="week" class="${view === "week" ? "on" : ""}" role="tab">Неделя</button></div>${body}`;
   $("#gear").onclick = openSettings;
   document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
     view = b.dataset.v;
@@ -253,6 +253,7 @@ function render() {
   if (wp) wp.onclick = () => { weekShift--; render(); };
   if (wn) wn.onclick = () => { weekShift++; render(); };
   if (wt) wt.onclick = () => { weekShift = 0; render(); };
+  Motion.plates($("#app"));
 }
 
 /* ---------- общий класс (Supabase) ---------- */
@@ -322,7 +323,7 @@ function openSheet(build) {
   const redraw = () => {
     const v = build(redraw, close);
     el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" tabindex="-1" style="outline:none">${v.html}</div>`;
-    v.bind(el);
+    v.bind(el); Motion.plates(el);
   };
   redraw(); el.hidden = false;
   el.querySelector(".panel").focus({ preventScroll: true });
@@ -331,10 +332,10 @@ function openSheet(build) {
 function openSettings() {
   const d = { grade: st.grade, program: st.program, shift: st.shift, six: st.six };
   openSheet((redraw, close) => ({
-    html: `<h2>Настройки</h2>` + themeBlock() + (cls ? classBlock() : `<p class="hint">Расписание создаётся по классу и программе. Потом его можно поправить.</p>
+    html: `<h2>Настройки</h2>` + themeBlock() + motionBlock() + (cls ? classBlock() : `<p class="hint">Расписание создаётся по классу и программе. Потом его можно поправить.</p>
       <div class="fld"><span class="l">Класс</span><div class="grades">${[5,6,7,8,9,10,11].map((g) => `<button data-g="${g}" class="${d.grade === g ? "on" : ""}">${g}</button>`).join("")}</div></div>
-      <div class="fld"><span class="l">Программа</span><div class="seg"><button data-p="kz" class="${d.program === "kz" ? "on" : ""}">Казахстан</button><button data-p="ru" class="${d.program === "ru" ? "on" : ""}">Россия</button></div></div>
-      <div class="fld"><span class="l">Смена</span><div class="seg"><button data-s="1" class="${d.shift === 1 ? "on" : ""}">1 смена</button><button data-s="2" class="${d.shift === 2 ? "on" : ""}">2 смена</button></div></div>
+      <div class="fld"><span class="l">Программа</span><div class="seg" data-k="pg"><button data-p="kz" class="${d.program === "kz" ? "on" : ""}">Казахстан</button><button data-p="ru" class="${d.program === "ru" ? "on" : ""}">Россия</button></div></div>
+      <div class="fld"><span class="l">Смена</span><div class="seg" data-k="sh"><button data-s="1" class="${d.shift === 1 ? "on" : ""}">1 смена</button><button data-s="2" class="${d.shift === 2 ? "on" : ""}">2 смена</button></div></div>
       <div class="sw"><span>Учёба по субботам</span><button class="tg ${d.six ? "on" : ""}" id="six" role="switch" aria-checked="${d.six}" aria-label="Учёба по субботам"></button></div>
       <button class="btn" id="ok">Применить и создать расписание</button>
       ${editBlock()}
@@ -346,6 +347,7 @@ function openSettings() {
       el.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { d.grade = +b.dataset.g; redraw(); }));
       el.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { d.program = b.dataset.p; redraw(); }));
       el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { d.shift = +b.dataset.s; redraw(); }));
+      el.querySelectorAll("[data-mo]").forEach((b) => (b.onclick = () => { Motion.set(b.dataset.mo); redraw(); render(); }));
       el.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { window.setTheme(b.dataset.th); redraw(); }));
       const six = el.querySelector("#six"); if (six) six.onclick = () => { d.six = !d.six; redraw(); };
       const ok = el.querySelector("#ok"); if (ok) ok.onclick = () => { st = { ...fresh(d.grade, d.program, d.shift, d.six), setup: true }; save(); close(); render(); };
@@ -357,9 +359,15 @@ function openSettings() {
   }));
 }
 
+const MO_NOTE = { pro: "Жидкость, пружины, блики и мелкие эффекты. Самый живой вид.", basic: "Простые нажатия и короткие плавные переходы.", none: "Ничего не двигается, только мягкое появление." };
+function motionBlock() {
+  const m = Motion.mode;
+  return `<div class="fld" style="margin-bottom:16px"><span class="l">Анимации</span><div class="seg" data-k="mo">${[["pro", "Фирменные"], ["basic", "Базовые"], ["none", "Без анимаций"]].map(([v, t]) => `<button data-mo="${v}" class="${m === v ? "on" : ""}">${t}</button>`).join("")}</div>
+    <p class="hint" style="margin:8px 4px 0">${MO_NOTE[m]}${Motion.reduce && m !== "none" ? " В системе включено «уменьшить движение», но вы выбрали это сами." : ""}${Motion.lite && m === "pro" ? " Устройство не успевало рисовать, поэтому часть эффектов отключена. Чтобы вернуть всё, выберите режим заново." : ""}</p></div>`;
+}
 function themeBlock() {
   const p = window.themePref ? window.themePref() : "system";
-  return `<div class="fld" style="margin-bottom:16px"><span class="l">Тема</span><div class="seg">${[["system", "Системная"], ["dark", "Тёмная"], ["light", "Светлая"]].map(([v, t]) => `<button data-th="${v}" class="${p === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
+  return `<div class="fld" style="margin-bottom:16px"><span class="l">Тема</span><div class="seg" data-k="th">${[["system", "Системная"], ["dark", "Тёмная"], ["light", "Светлая"]].map(([v, t]) => `<button data-th="${v}" class="${p === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
 }
 
 function classBlock() {
@@ -519,7 +527,7 @@ function openLesson(date, idx) {
       ${base ? `<button class="btn ghost danger" id="rm" ${busy ? "disabled" : ""}>Убрать урок из расписания</button>` : ""}`;
     return {
       html: `<h2>Урок ${idx + 1}</h2><p class="hint">${dtitle}${ov ? (ov.lesson ? " · на эту неделю заменён" : " · на эту неделю отменён") : ""}</p>
-        ${base ? `<div class="seg"><button data-m="week" class="${mode === "week" ? "on" : ""}">Только эта неделя</button><button data-m="perm" class="${mode === "perm" ? "on" : ""}">Каждую неделю</button></div>` : ""}
+        ${base ? `<div class="seg" data-k="lm"><button data-m="week" class="${mode === "week" ? "on" : ""}">Только эта неделя</button><button data-m="perm" class="${mode === "perm" ? "on" : ""}">Каждую неделю</button></div>` : ""}
         ${mode === "week" && !cur ? "" : `<div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp">${opts}</select></div>
         <div class="fld"><label for="rmt">Кабинет</label><input id="rmt" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div>`}
         ${err ? `<p class="err">${esc(err)}</p>` : ""}${wkBtns}<button class="btn ghost" id="no">Закрыть</button>`,
@@ -640,7 +648,7 @@ function hwHtml() {
   const items = hwItems().filter((x) => (f === "all" || f === x.kind) && (!x.due || x.due >= today || (!hwl.done[x.id] && x.due >= weekAgo)))
     .sort((a, b) => !!hwl.done[a.id] - !!hwl.done[b.id] || (a.due || "9999").localeCompare(b.due || "9999") || String(b.at).localeCompare(String(a.at)));
   let h = `<div class="cap capbtn"><span>Домашка</span><button class="small" id="hwadd">+ Добавить</button></div>`;
-  if (cls) h += `<div class="seg hwseg" role="tablist">${[["all", "Всё"], ["me", "Личное"], ["class", "Класс"]].map(([k, t]) => `<button data-f="${k}" class="${f === k ? "on" : ""}" role="tab">${t}</button>`).join("")}</div>`;
+  if (cls) h += `<div class="seg hwseg" data-k="hwf" role="tablist">${[["all", "Всё"], ["me", "Личное"], ["class", "Класс"]].map(([k, t]) => `<button data-f="${k}" class="${f === k ? "on" : ""}" role="tab">${t}</button>`).join("")}</div>`;
   h += `<div class="group" style="${cls ? "margin-top:10px" : ""}">`;
   if (!items.length) h += `<div class="empty">${f === "class" ? "Общих заданий пока нет" : "Пока ничего не записано"}</div>`;
   items.forEach((x) => {
@@ -700,7 +708,7 @@ function openHw(item) {
   let ph = edit ? [...(hph[item.id] || [])] : [], err = "", busy = false, big = -1, sure = false;
   openSheet((redraw, close) => ({
     html: `<h2>${edit ? (ro ? "Задание класса" : "Править задание") : "Новая домашка"}</h2>
-      ${!edit && cls ? `<div class="seg" style="margin-top:14px">${[["me", "Только мне"], ["class", "Всему классу"]].map(([k, t]) => `<button data-sc="${k}" class="${scope === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
+      ${!edit && cls ? `<div class="seg" data-k="hws" style="margin-top:14px">${[["me", "Только мне"], ["class", "Всему классу"]].map(([k, t]) => `<button data-sc="${k}" class="${scope === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
       <div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp" ${ro ? "disabled" : ""}>${scope === "me" ? `<option value="" ${!subj ? "selected" : ""}>📝 Без предмета (заметка)</option>` : ""}${subjs.map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("")}</select></div>
       <div class="fld"><label for="bd">Что задали</label><textarea id="bd" class="inp" rows="3" maxlength="500" ${ro ? "disabled" : ""} placeholder="Например, № 123, 124, стр. 45">${esc(body)}</textarea></div>
       <div class="fld"><label for="du">На какую дату</label><input id="du" class="inp" type="date" value="${due}" ${ro ? "disabled" : ""}></div>

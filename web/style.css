@@ -220,3 +220,25 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--tx2) 50%
 .phbig{position:fixed;inset:0;background:rgba(0,0,0,.88);display:grid;place-items:center;z-index:50;padding:16px;cursor:zoom-out}
 .phbig img{max-width:100%;max-height:100%;border-radius:12px}
 .fld + .hint{margin-top:14px}
+
+/* ---------- глубина, плашки, режимы анимаций ---------- */
+:root{--depth:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,0) 58%);--edge:inset 0 1px 0 rgba(255,255,255,.12),inset 0 0 0 1px rgba(255,255,255,.05);--lift:0 14px 34px rgba(0,0,0,.55)}
+:root[data-theme=dark] :is(.hero,.group,.days.pl,.panel,.wempty,.codebox){background-image:var(--depth);box-shadow:var(--edge),var(--lift)}
+:root[data-theme=dark] :is(.cell:not(.empty0),.wh:not(.today)){background-image:var(--depth);box-shadow:var(--edge)}
+:root[data-theme=dark] .panel{box-shadow:var(--edge),0 -10px 40px rgba(0,0,0,.6)}
+.seg,.days{position:relative}
+.seg>button,.days>button{position:relative;z-index:1}
+.plate{position:absolute;top:3px;bottom:3px;left:3px;right:60%;border-radius:99px;background:var(--segon);box-shadow:0 2px 8px rgba(0,0,0,.28);will-change:left,right}
+:root[data-theme=light] .plate{box-shadow:var(--shs)}
+.seg.pl>button.on,:root[data-theme=light] .seg.pl button.on{background:transparent;box-shadow:none}
+.seg[data-k=mo] button{font-size:14px;padding-inline:2px;white-space:nowrap}
+.days.pl{background:var(--s1);border-radius:24px;padding:4px;gap:0}
+:root[data-theme=light] .days.pl{box-shadow:var(--sh)}
+.days.pl .plate{top:4px;bottom:4px;border-radius:20px;background:var(--acc);box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 40%,transparent)}
+.days.pl .day{background:none!important;box-shadow:none!important;border-radius:20px}
+[data-mode=pro] :is(.day,.round,.btn,.small,.addrow,.chk,.hwrow,.cell.ed,.row.ed){transition:transform .5s cubic-bezier(.3,1.6,.5,1),background .2s}
+[data-mode=pro] :is(.day,.round,.btn,.small,.addrow,.chk,.hwrow,.cell.ed,.row.ed):active{transform:scale(.95);transition:transform .12s ease-out}
+[data-mode=basic] :is(.day,.round,.btn,.small,.addrow,.hwrow,.cell.ed,.row.ed):active{opacity:.72;transform:none}
+[data-mode=none] *,[data-mode=none] *::before,[data-mode=none] *::after{transition:none!important;animation:none!important}
+[data-mode=none] .sheet,[data-mode=none] .panel{animation:fade .15s!important}
+[data-perf=lite] .panel,[data-perf=lite] .sheet{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
