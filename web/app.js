@@ -140,25 +140,38 @@ const GEAR = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d=
 let sel = iso(new Date());          // выбранный день в полосе
 let weekShift = 0;                  // сдвиг недели (в неделях) для полосы дней
 
+/** живые сцены для героя вне уроков; позиции считаются по номеру, чтобы страница не менялась при каждой перерисовке */
+function scene(kind) {
+  const r = (i, m, o = 0) => ((i * 53 + o) % m);
+  let h = `<div class="scene sc-${kind}" aria-hidden="true">`;
+  if (kind === "sparks" || kind === "stars") for (let i = 0; i < (kind === "stars" ? 16 : 12); i++) h += `<i style="--x:${4 + r(i, 90, 7)}%;--y:${8 + r(i, 78, 19)}%;--d:${(r(i, 40) / 10).toFixed(1)}s;--t:${(2.6 + r(i, 30) / 10).toFixed(1)}s;--s:${kind === "stars" ? 2 + r(i, 3) : 8 + r(i, 8)}px"></i>`;
+  if (kind === "stars") h += `<u class="moon"></u>`;
+  if (kind === "zzz") h += `<b style="--d:0s">z</b><b style="--d:1.3s">Z</b><b style="--d:2.6s">z</b>`;
+  if (kind === "steam") h += `<b style="--d:0s">~</b><b style="--d:.9s">~</b><b style="--d:1.8s">~</b>`;
+  if (kind === "sun") h += `<u class="rays"></u><u class="disc"></u>`;
+  if (kind === "waves") h += `<u class="glow"></u><svg class="wv w1" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 20Q100 2 200 20T400 20T600 20T800 20V40H0Z"/></svg><svg class="wv w2" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22Q100 40 200 22T400 22T600 22T800 22V40H0Z"/></svg>`;
+  return h + "</div>";
+}
 function hero(n) {
   const L = n.list;
   const row = (l) => (l ? sj(l.subj) : null);
-  let lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false;
+  let lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false, sc = "", fx = "";
+  const hr = new Date().getHours();
   const chip = (t) => `<span class="chip">${esc(t)}</span>`;
   switch (n.phase) {
     case "LESSON": { const l = L[n.cur], s = row(l); lbl = `Урок ${l.idx + 1} · сейчас`; emo = s.e; name = s.ru; big = n.left; unit = "мин до звонка";
       meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : "");
       bar = `<div class="bar"><i style="width:${Math.round((n.done / n.total) * 100)}%"></i></div>`; break; }
-    case "BREAK": { const l = L[n.next], s = row(l); lbl = "Перемена"; emo = "☕"; name = `Дальше: ${s.ru}`; big = n.left; unit = "мин до урока";
+    case "BREAK": { const l = L[n.next], s = row(l); lbl = "Перемена"; emo = "☕"; sc = "brk"; fx = "steam"; name = `Дальше: ${s.ru}`; big = n.left; unit = "мин до урока";
       meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : ""); break; }
-    case "BEFORE": { const l = L[0], s = row(l); lbl = "Скоро школа"; emo = s.e; name = `Первый урок: ${s.ru}`; big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? "ч до начала" : "мин до начала";
+    case "BEFORE": { const l = L[0], s = row(l); lbl = "Скоро школа"; emo = s.e; sc = "dawn"; fx = "sun"; name = `Первый урок: ${s.ru}`; big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? "ч до начала" : "мин до начала";
       meta = chip(fmt(l.start)) + (l.room ? chip("каб. " + l.room) : ""); break; }
-    case "AFTER": lbl = "Готово"; emo = "✅"; name = "Уроки на сегодня закончились"; idle = true; break;
-    case "DAYOFF": lbl = "Выходной"; emo = "🛋️"; name = "Сегодня уроков нет"; idle = true; break;
-    case "EMPTY": lbl = "Сегодня"; emo = "🙂"; name = "Уроков нет"; idle = true; break;
-    case "HOLIDAY": lbl = "Каникулы"; emo = "🏖️"; name = `${n.hol} каникулы`; idle = true; break;
+    case "AFTER": lbl = "Готово"; emo = "✅"; name = "Уроки на сегодня закончились"; idle = true; sc = hr >= 19 ? "night" : "eve"; fx = hr >= 19 ? "stars" : "sparks"; break;
+    case "DAYOFF": lbl = "Выходной"; emo = "🛋️"; name = "Сегодня уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
+    case "EMPTY": lbl = "Сегодня"; emo = "🙂"; name = "Уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
+    case "HOLIDAY": lbl = "Каникулы"; emo = "🏖️"; name = `${n.hol} каникулы`; idle = true; sc = "sea"; fx = "waves"; break;
   }
-  return `<section class="hero ${idle ? "idle" : ""}"><div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
+  return `<section class="hero ${idle ? "idle" : ""}" ${sc ? `data-sc="${sc}"` : ""}>${fx ? scene(fx) : ""}<div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
     <div class="name">${esc(name)}</div>${big !== "" ? `<div class="big"><b>${big}</b><span>${unit}</span></div>` : ""}
     ${meta ? `<div class="meta">${meta}</div>` : ""}${bar}</section>`;
 }
@@ -185,7 +198,7 @@ function list() {
   const m = new Date().getHours() * 60 + new Date().getMinutes();
   const title = `${DOWL[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MON[d.getMonth()]}`;
   let h = `<div class="cap">${title[0].toUpperCase() + title.slice(1)}${ls.length ? ` · ${ls.length} ${ls.length === 1 ? "урок" : ls.length < 5 ? "урока" : "уроков"}` : ""}</div><div class="group">`;
-  if (!all.length) h += `<div class="empty">${hol ? hol + " каникулы 🏖️" : "В этот день уроков нет"}</div>`;
+  if (!all.length) h += `<div class="empty">${hol ? hol + " каникулы <span class=\"bob\">🏖️</span>" : "В этот день уроков нет <span class=\"bob\">😌</span>"}</div>`;
   all.forEach((l) => {
     const s = sj(l.subj);
     const cur = isToday && !l.cancelled && m >= l.start && m < l.end, past = isToday && m >= l.end;
@@ -234,26 +247,31 @@ function render() {
   if (view === "week") body = `<div class="wkwrap">${weekHtml()}</div><p class="note">${canEdit() ? "Нажмите на урок, чтобы заменить, отменить или поправить его." : "Это расписание класса, его правят создатель и редакторы."}</p>`;
   else body = `<div class="cols"><div class="l">${hero(nowInfo())}${strip()}</div><div class="r">${list()}${hwHtml()}
     <p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div></div>`;
-  $("#app").innerHTML = `<header class="top"><div><h1>${view === "week" ? "Неделя" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
+  const nav = Motion.nav; Motion.nav = null;
+  const out = `<header class="top"><div><h1>${view === "week" ? "Неделя" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
     <button class="round" id="gear" aria-label="Настройки">${GEAR}</button></header>
     <div class="seg vseg" data-k="view" role="tablist"><button data-v="day" class="${view === "day" ? "on" : ""}" role="tab">День</button><button data-v="week" class="${view === "week" ? "on" : ""}" role="tab">Неделя</button></div>${body}`;
+  if (out === render.last) return;     // ничего не изменилось: не трогаем страницу, анимации не сбрасываются
+  render.last = out; $("#app").innerHTML = out;
   $("#gear").onclick = openSettings;
   document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
+    if (b.dataset.v !== view) Motion.nav = { t: "blk", d: b.dataset.v === "week" ? 1 : -1 };
     view = b.dataset.v;
     if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
     render();
   }));
   bindHw();
-  document.querySelectorAll(".day").forEach((b) => (b.onclick = () => { sel = b.dataset.d; render(); }));
+  document.querySelectorAll(".day").forEach((b) => (b.onclick = () => { if (b.dataset.d !== sel) Motion.nav = { t: "day", d: b.dataset.d > sel ? 1 : -1 }; sel = b.dataset.d; render(); }));
   document.querySelectorAll(".row.ed").forEach((r) => (r.onclick = () => openLesson(new Date(sel + "T12:00:00"), +r.dataset.i)));
   const al = $("#addl"); if (al) al.onclick = () => openLesson(new Date(sel + "T12:00:00"), lessonsOf(new Date(sel + "T12:00:00"), true).length);
   document.querySelectorAll(".cell.ed").forEach((c) => (c.onclick = () => openLesson(new Date(c.dataset.d + "T12:00:00"), +c.dataset.i)));
   document.querySelectorAll(".wh").forEach((b) => (b.onclick = () => { sel = b.dataset.d; view = "day"; render(); }));
   const wp = $("#wp"), wn = $("#wn"), wt = $("#wt");
-  if (wp) wp.onclick = () => { weekShift--; render(); };
-  if (wn) wn.onclick = () => { weekShift++; render(); };
-  if (wt) wt.onclick = () => { weekShift = 0; render(); };
+  if (wp) wp.onclick = () => { weekShift--; Motion.nav = { t: "blk", d: -1 }; render(); };
+  if (wn) wn.onclick = () => { weekShift++; Motion.nav = { t: "blk", d: 1 }; render(); };
+  if (wt) wt.onclick = () => { Motion.nav = { t: "blk", d: weekShift > 0 ? -1 : 1 }; weekShift = 0; render(); };
   Motion.plates($("#app"));
+  if (nav) { if (nav.t === "day") Motion.enterRows($("#app .r .group"), nav.d); else Motion.enterBlock($("#app .cols, #app .wkwrap"), nav.d); }
 }
 
 /* ---------- общий класс (Supabase) ---------- */
@@ -315,18 +333,23 @@ const linkOf = () => `${location.origin}${location.pathname}?class=${cls.code}`;
 
 /* ---------- окна ---------- */
 function openSheet(build) {
-  const el = $("#sheet");
-  const close = () => { el.hidden = true; el.innerHTML = ""; document.removeEventListener("keydown", onKey); };
+  const el = $("#sheet"), origin = Motion.tapEl(), tok = (el._tok = (el._tok || 0) + 1);
+  el.getAnimations().forEach((a) => a.cancel());
+  let closed = false, first = true;
+  const finish = () => { if (el._tok !== tok) return; el.hidden = true; el.innerHTML = ""; el.style.pointerEvents = ""; el.getAnimations().forEach((a) => a.cancel()); };
+  const close = () => { if (closed) return; closed = true; document.removeEventListener("keydown", onKey); Motion.sheetOut(el, origin, finish); };
   const onKey = (e) => { if (e.key === "Escape") close(); };
   el.onclick = (e) => { if (e.target === el) close(); };
   document.addEventListener("keydown", onKey);
   const redraw = () => {
     const v = build(redraw, close);
     el.innerHTML = `<div class="panel" role="dialog" aria-modal="true" tabindex="-1" style="outline:none">${v.html}</div>`;
+    if (!first) el.querySelector(".panel").style.animation = "none";   // при перерисовке окно не должно выезжать заново
     v.bind(el); Motion.plates(el);
   };
-  redraw(); el.hidden = false;
+  redraw(); el.hidden = false; first = false; Motion.plates(el);
   el.querySelector(".panel").focus({ preventScroll: true });
+  Motion.sheetIn(el, origin);
 }
 
 function openSettings() {
@@ -770,6 +793,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
     const k = new Date(sel + "T12:00:00"); let d = addDays(k, e.key === "ArrowRight" ? 1 : -1);
     while ((d.getDay() + 6) % 7 >= days()) d = addDays(d, e.key === "ArrowRight" ? 1 : -1);
+    Motion.nav = { t: view === "week" ? "blk" : "day", d: e.key === "ArrowRight" ? 1 : -1 };
     sel = iso(d); weekShift = Math.round((mondayOf(d) - mondayOf(new Date())) / 6048e5); render();
   }
 });

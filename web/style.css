@@ -242,3 +242,40 @@ select.inp{background-image:linear-gradient(45deg,transparent 50%,var(--tx2) 50%
 [data-mode=none] *,[data-mode=none] *::before,[data-mode=none] *::after{transition:none!important;animation:none!important}
 [data-mode=none] .sheet,[data-mode=none] .panel{animation:fade .15s!important}
 [data-perf=lite] .panel,[data-perf=lite] .sheet{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+
+/* ---------- живые сцены вне уроков (только «фирменный» режим) ---------- */
+.hero>.lbl,.hero>.name,.hero>.big,.hero>.meta,.hero>.bar{position:relative;z-index:1}.hero .emo{z-index:1}
+.scene{position:absolute;inset:0;pointer-events:none;overflow:hidden;border-radius:inherit;z-index:0}
+[data-mode=basic] .scene,[data-mode=none] .scene{display:none}
+.hero[data-sc=eve]{--tint:linear-gradient(150deg,rgba(251,146,60,.20),rgba(244,63,94,.07) 70%)}
+.hero[data-sc=night]{--tint:linear-gradient(160deg,rgba(99,102,241,.26),rgba(30,27,75,.12) 75%)}
+.hero[data-sc=dawn]{--tint:linear-gradient(0deg,rgba(250,204,21,.20),rgba(251,146,60,.05) 70%)}
+.hero[data-sc=rest]{--tint:linear-gradient(150deg,rgba(167,139,250,.20),rgba(167,139,250,.04) 70%)}
+.hero[data-sc=sea]{--tint:linear-gradient(180deg,rgba(56,189,248,.10),rgba(56,189,248,.20))}
+.hero[data-sc=brk]{--tint:linear-gradient(150deg,rgba(251,191,36,.16),rgba(251,191,36,.03) 70%)}
+.hero[data-sc]{background-image:var(--tint)}
+:root[data-theme=dark] .hero[data-sc]{background-image:var(--tint),var(--depth)}
+.sc-sparks i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);background:#fbbf24;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);opacity:0;animation:spk var(--t) ease-in-out var(--d) infinite}
+.sc-stars i{position:absolute;left:var(--x);top:var(--y);width:var(--s);height:var(--s);border-radius:50%;background:#e0e7ff;opacity:.15;animation:tw var(--t) ease-in-out var(--d) infinite}
+.sc-stars .moon{position:absolute;right:92px;top:20px;width:30px;height:30px;border-radius:50%;box-shadow:inset -9px -3px 0 0 #fde68a;animation:bobm 6s ease-in-out infinite}
+.sc-zzz b{position:absolute;right:calc(18px + var(--d) * 4px);top:46px;font-size:20px;font-weight:800;color:var(--tx2);opacity:0;animation:zz 3.9s ease-in-out var(--d) infinite}
+.sc-steam b{position:absolute;right:calc(34px + var(--d) * 12px);top:58px;font-size:22px;font-weight:800;color:var(--tx2);opacity:0;animation:zz 2.8s ease-in-out var(--d) infinite}
+.sc-sun .disc{position:absolute;left:50%;bottom:-70px;width:150px;height:150px;margin-left:-75px;border-radius:50%;background:radial-gradient(circle,rgba(253,224,71,.85),rgba(251,146,60,.25) 55%,transparent 72%);animation:sunup 2.2s cubic-bezier(.2,.9,.25,1) both,pulse 5s ease-in-out 2.2s infinite}
+.sc-sun .rays{position:absolute;left:50%;bottom:-150px;width:300px;height:300px;margin-left:-150px;border-radius:50%;background:repeating-conic-gradient(rgba(253,224,71,.16) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 20%,transparent 68%);mask:radial-gradient(circle,#000 20%,transparent 68%);animation:spin 40s linear infinite}
+.sc-waves .glow{position:absolute;right:-30px;top:-40px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(253,224,71,.45),transparent 68%);animation:pulse 5s ease-in-out infinite}
+.sc-waves .wv{position:absolute;left:0;width:200%;height:30px;bottom:0;fill:rgba(56,189,248,.30);animation:wvm 8s linear infinite}
+.sc-waves .w2{bottom:-6px;fill:rgba(14,165,233,.26);animation-duration:12s;animation-direction:reverse}
+@keyframes spk{0%,100%{opacity:0;transform:translateY(6px) scale(.3) rotate(0)}45%{opacity:.95;transform:translateY(-8px) scale(1) rotate(45deg)}}
+@keyframes tw{0%,100%{opacity:.12;transform:scale(.7)}50%{opacity:1;transform:scale(1.2)}}
+@keyframes bobm{0%,100%{transform:translateY(0) rotate(-6deg)}50%{transform:translateY(-6px) rotate(4deg)}}
+@keyframes zz{0%{opacity:0;transform:translate(0,12px) rotate(-8deg) scale(.7)}25%{opacity:.85}100%{opacity:0;transform:translate(-14px,-34px) rotate(10deg) scale(1.15)}}
+@keyframes sunup{from{transform:translateY(90px);opacity:0}}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:.9}50%{transform:scale(1.1);opacity:1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes wvm{to{transform:translateX(-50%)}}
+@keyframes emoIn{0%{transform:scale(.2) rotate(-40deg);opacity:0}60%{transform:scale(1.16) rotate(6deg);opacity:1}100%{transform:none}}
+@keyframes emoFloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-5px) rotate(3deg)}}
+@keyframes bobe{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+[data-mode=pro] .hero[data-sc] .emo{animation:emoIn .9s cubic-bezier(.22,1.3,.4,1) both,emoFloat 5s ease-in-out .9s infinite}
+[data-mode=pro] .empty .bob{display:inline-block;animation:bobe 2.6s ease-in-out infinite}
+[data-perf=lite] .scene i:nth-child(n+7){display:none}[data-perf=lite] .scene .wv,[data-perf=lite] .scene .rays{animation:none}
