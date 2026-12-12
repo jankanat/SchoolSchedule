@@ -280,30 +280,101 @@ const DOCK = [
   ["set", "Опции", '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'],
 ];
 function hwLeft() { const t = iso(new Date()); return hwItems().filter((x) => !hwl.done[x.id] && (!x.due || x.due >= t)).length; }
+/* ---------- Liquid Glass: карта смещений для преломления на краях ---------- */
+const LG_OK = !!(navigator.userAgentData && navigator.userAgentData.brands.some((b) => /Chromium|Chrome|Edge/.test(b.brand))) && !matchMedia("(prefers-reduced-transparency:reduce)").matches;
+const lgCache = {};
+function lgMap(W, H, B, pw) {
+  const key = W + "x" + H + "x" + B + "x" + pw; if (lgCache[key]) return lgCache[key];
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const g = cv.getContext("2d"), im = g.createImageData(W, H), R = H / 2, d = im.data;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const cx = Math.min(Math.max(x + .5, R), W - R), dx = x + .5 - cx, dy = y + .5 - R, dist = Math.hypot(dx, dy), inside = R - dist;
+    let m = 0; if (inside < B && dist > .001) m = Math.pow(1 - Math.max(0, inside) / B, pw);
+    const nx = dist > .001 ? -dx / dist : 0, ny = dist > .001 ? -dy / dist : 0, i = (y * W + x) * 4;
+    d[i] = 128 + 127 * nx * m; d[i + 1] = 128 + 127 * ny * m; d[i + 2] = 128; d[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); return (lgCache[key] = cv.toDataURL());
+}
+function lgFilter(id, el, B, pw, scale, blur) {
+  const W = Math.round(el.offsetWidth), H = Math.round(el.offsetHeight); if (!W || !H) return;
+  let svg = $("#lgdefs"); if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "lgdefs"; svg.setAttribute("width", 0); svg.setAttribute("height", 0); svg.style.position = "absolute"; document.body.appendChild(svg); }
+  let f = svg.querySelector("#" + id); if (!f) { f = document.createElementNS("http://www.w3.org/2000/svg", "filter"); f.id = id; svg.appendChild(f); }
+  f.setAttribute("filterUnits", "userSpaceOnUse"); f.setAttribute("x", 0); f.setAttribute("y", 0); f.setAttribute("width", W); f.setAttribute("height", H); f.setAttribute("color-interpolation-filters", "sRGB");
+  f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/><feImage href="${lgMap(W, H, B, pw)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="b" in2="m" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>`;
+  const sat = id === "lgS" ? "saturate(1.7) brightness(1.18)" : "saturate(1.5) brightness(1.06) blur(1.2px)";
+  el.style.backdropFilter = el.style.webkitBackdropFilter = `url(#${id}) ${sat}`;
+}
+function lgApply() {
+  if (!LG_OK || Motion.lite) return; const d = $("#dock"); if (!d) return;
+  lgFilter("lgP", d.querySelector(".dg"), 15, 2.2, 32, 1.1); lgFilter("lgS", d.querySelector(".dsel"), 14, 1.5, 26, .5); lgFilter("lgB", d.querySelector(".dplus"), 14, 2.2, 28, .9);
+  d.classList.add("lg-on");
+}
+
+/* ---------- нижняя панель ---------- */
+function goTab(k) {
+  const order = ["day", "week", "hw"];
+  if (k === "set") { openSettings(); return; }
+  if (k === view) { scrollTo({ top: 0, behavior: Motion.mode === "none" ? "auto" : "smooth" }); return; }
+  Motion.nav = { t: "blk", d: order.indexOf(k) > order.indexOf(view) ? 1 : -1 };
+  view = k;
+  if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
+  render(); scrollTo(0, 0);
+}
+const dockIdx = () => Math.max(0, DOCK.findIndex((x) => x[0] === view));
+let dockAt = -1;
+function dockPlace(d, i, animate) {
+  const sel = d.querySelector(".dsel"), btns = d.querySelectorAll(".dg button[data-t]"), b = btns[i]; if (!b) return;
+  const x = b.offsetLeft + (b.offsetWidth - sel.offsetWidth) / 2;
+  const from = sel._x == null ? x : sel._x; sel._x = x;
+  if (!animate || from === x || Motion.mode === "none") { sel.style.transform = `translateX(${x}px)`; return; }
+  const dist = Math.abs(x - from), k = Math.min(.55, dist / 260), dir = x > from ? 1 : -1;
+  if (Motion.mode === "pro") {
+    sel.animate([
+      { transform: `translateX(${from}px) scale(1.1,1.1)` },
+      { transform: `translateX(${from + (x - from) * .55}px) scale(${1.1 + k},${1.1 - k * .22})`, offset: .38 },
+      { transform: `translateX(${x + dir * 6}px) scale(1.06,1.06)`, offset: .72 },
+      { transform: `translateX(${x}px) scale(1,1)` }], { duration: 640, easing: "cubic-bezier(.3,1.1,.4,1)" });
+  } else sel.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${x}px)` }], { duration: 240, easing: "ease-out" });
+  sel.style.transform = `translateX(${x}px)`;
+}
 function syncDock() {
   let d = $("#dock");
   if (!d) {
     d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", "Разделы");
-    d.innerHTML = `<i class="dpill"></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("");
+    d.innerHTML = `<div class="dg"><i class="dsel"><b class="rim"></b><b class="shn"></b></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="rim"></b></div><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="rim"></b></button>`;
     document.body.appendChild(d);
-    d.onclick = (e) => {
-      const b = e.target.closest("button"); if (!b) return; Motion.vib(8);
-      const k = b.dataset.t; if (k === "set") { openSettings(); return; }
-      if (k === view) { scrollTo({ top: 0, behavior: Motion.mode === "none" ? "auto" : "smooth" }); return; }
-      const order = ["day", "week", "hw"];
-      Motion.nav = { t: "blk", d: order.indexOf(k) > order.indexOf(view) ? 1 : -1 };
-      view = k;
-      if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
-      render(); scrollTo(0, 0);
+    const g = d.querySelector(".dg"), sel = d.querySelector(".dsel");
+    let drag = null, skip = 0;
+    d.querySelector(".dplus").onclick = () => { Motion.vib(10); view = "hw"; render(); scrollTo(0, 0); setTimeout(() => openHw(), 60); };
+    g.addEventListener("click", (e) => { if (skip) { skip = 0; return; } const b = e.target.closest("button[data-t]"); if (!b) return; Motion.vib(8); goTab(b.dataset.t); });
+    g.addEventListener("pointerdown", (e) => { if (!e.target.closest("button[data-t]")) return; drag = { x0: e.clientX, moved: 0, base: sel._x || 0, v: 0, lx: e.clientX, lt: performance.now() }; d.classList.add("press"); if (Motion.mode === "pro") { sel.style.transition = "transform .4s cubic-bezier(.3,1.6,.5,1),background .3s,box-shadow .3s"; sel.style.transform = `translateX(${sel._x || 0}px) scale(1.14)`; } });
+    addEventListener("pointermove", (e) => {
+      if (!drag) return; const dx = e.clientX - drag.x0; if (Math.abs(dx) > 6 && !drag.moved) { drag.moved = 1; sel.style.transition = "background .3s,box-shadow .3s"; } if (!drag.moved) return;
+      const max = g.offsetWidth - sel.offsetWidth - 4, x = Math.min(max, Math.max(4, drag.base + dx)), n = performance.now();
+      drag.v = (e.clientX - drag.lx) / (n - drag.lt + 1); drag.lx = e.clientX; drag.lt = n;
+      const st = Math.min(.3, Math.abs(drag.v) * .22); sel.style.transform = `translateX(${x}px) scale(${1.12 + st},${1.12 - st * .2})`; drag.x = x;
+    });
+    const end = () => {
+      if (!drag) return; const dr = drag; drag = null; d.classList.remove("press"); sel.style.transition = "";
+      if (dr.moved) {
+        skip = 1; setTimeout(() => (skip = 0), 60);
+        const btns = [...g.querySelectorAll("button[data-t]")], cx = dr.x + sel.offsetWidth / 2;
+        let bi = 0, bd = 1e9; btns.forEach((b, i) => { const dd = Math.abs(b.offsetLeft + b.offsetWidth / 2 - cx); if (dd < bd) { bd = dd; bi = i; } });
+        sel._x = dr.x; Motion.vib(8);
+        const k = DOCK[bi][0]; if (k === "set") { dockPlace(d, dockIdx(), true); openSettings(); } else { view === k ? dockPlace(d, bi, true) : goTab(k); dockPlace(d, dockIdx(), true); }
+      } else { sel.style.transition = "transform .45s cubic-bezier(.3,1.5,.5,1),background .3s,box-shadow .3s"; sel.style.transform = `translateX(${sel._x || 0}px)`; setTimeout(() => (sel.style.transition = ""), 480); }
     };
+    addEventListener("pointerup", end); addEventListener("pointercancel", end);
     let ly = 0;
     addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) d.classList.add("hide"); else if (y < ly - 8 || y < 100) d.classList.remove("hide"); ly = y; }, { passive: true });
-    addEventListener("resize", () => syncDock());
+    let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dockPlace(d, dockIdx(), false); lgApply(); }, 120); });
+    document.fonts && document.fonts.ready.then(() => { dockPlace(d, dockIdx(), false); lgApply(); });
   }
+  const idx = dockIdx();
   d.querySelectorAll("button[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === view));
   const bd = d.querySelector(".dbadge"); if (bd) bd.style.display = hwLeft() ? "block" : "none";
-  const on = d.querySelector("button.on"), pill = d.querySelector(".dpill");
-  if (on) { pill.style.width = on.offsetWidth + "px"; pill.style.transform = `translateX(${on.offsetLeft}px)`; pill.classList.add("rdy"); }
+  dockPlace(d, idx, dockAt !== -1 && dockAt !== idx); dockAt = idx;
+  if (!d.classList.contains("lg-on")) requestAnimationFrame(lgApply);
 }
 
 /* ---------- урок на весь экран ---------- */

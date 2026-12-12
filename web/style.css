@@ -319,26 +319,35 @@ body{font-feature-settings:"tnum" 1,"cv11" 1,"ss01" 1;font-variant-numeric:tabul
 .day,.round,.btn,.small,.row,.chip{transition-duration:var(--t-fast);transition-timing-function:var(--e-out)}
 [data-mode=none] .hero::before{display:none}
 
-/* ======== нижняя панель ======== */
+/* ======== нижняя панель: Liquid Glass ======== */
 #app{padding-bottom:max(120px,calc(104px + env(safe-area-inset-bottom)))}
-#dock{position:fixed;left:50%;bottom:max(14px,env(safe-area-inset-bottom));z-index:4;transform:translateX(-50%);display:flex;padding:5px;border-radius:99px;
-  background:var(--btn);-webkit-backdrop-filter:blur(26px) saturate(1.6);backdrop-filter:blur(26px) saturate(1.6);
-  box-shadow:inset 0 1px 0 var(--rim1),inset 0 -1px 0 var(--rim2),0 0 0 1px var(--line),0 16px 44px rgba(0,0,0,.42);transition:transform .55s cubic-bezier(.2,.9,.25,1),opacity .3s}
-:root[data-theme=light] #dock{box-shadow:0 0 0 1px rgba(20,22,40,.08),0 12px 36px rgba(20,24,40,.18)}
-#dock.hide{transform:translate(-50%,150%)}
-body.detopen #dock{transform:translate(-50%,150%);pointer-events:none}
-#dock .dpill{position:absolute;left:0;top:5px;bottom:5px;width:0;border-radius:99px;background:var(--acc-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--acc) 38%,transparent);opacity:0;will-change:transform}
-#dock .dpill.rdy{opacity:1;transition:transform .5s cubic-bezier(.3,1.3,.45,1),width .5s cubic-bezier(.3,1.3,.45,1)}
-#dock button{position:relative;z-index:1;width:76px;height:50px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--tx2);transition:color .25s}
-#dock button svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#dock button span{font-size:11px;font-weight:700;letter-spacing:.1px}
-#dock button.on{color:var(--acc)}
-:root[data-theme=light] #dock button.on{color:#15803d}
-#dock .dbadge{position:absolute;top:7px;right:22px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px var(--bg)}
-[data-mode=pro] #dock button:active{transform:scale(.9);transition:transform .12s}
-[data-mode=pro] #dock button{transition:color .25s,transform .5s cubic-bezier(.3,1.6,.5,1)}
-[data-mode=none] #dock .dpill{transition:none!important}
-@media (hover:hover){#dock button:not(.on):hover{color:var(--tx)}}
+#dock{--gl:rgba(34,36,46,.30);--gl2:rgba(255,255,255,.12);position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;transform:translateX(-50%);display:flex;gap:10px;align-items:center;transition:transform .6s cubic-bezier(.2,.9,.25,1)}
+:root[data-theme=light] #dock{--gl:rgba(255,255,255,.38);--gl2:rgba(255,255,255,.55)}
+#dock.hide{transform:translate(-50%,160%)}
+body.detopen #dock{transform:translate(-50%,160%);pointer-events:none}
+#dock .dg,#dock .dplus{position:relative;border-radius:99px;background:var(--gl);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
+  box-shadow:inset 0 1.5px 2px rgba(255,255,255,.32),inset 0 -2px 3px rgba(255,255,255,.12),inset 5px 5px 14px rgba(255,255,255,.05),0 14px 36px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.22)}
+:root[data-theme=light] #dock .dg,:root[data-theme=light] #dock .dplus{box-shadow:inset 0 1.5px 2px rgba(255,255,255,.9),inset 0 -2px 3px rgba(255,255,255,.4),0 12px 32px rgba(20,24,40,.18),0 2px 8px rgba(20,24,40,.1)}
+#dock.lg-on .dg,#dock.lg-on .dplus{background:var(--gl)}
+#dock .rim{position:absolute;inset:0;border-radius:inherit;padding:1.3px;pointer-events:none;display:block;
+  background:linear-gradient(140deg,rgba(255,255,255,.95),rgba(255,255,255,.12) 24%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.14) 76%,rgba(255,255,255,.7));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+#dock .dg{display:flex;padding:4px;height:64px}
+#dock .dsel{position:absolute;left:0;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;
+  box-shadow:inset 0 1.5px 2px rgba(255,255,255,.55),inset 0 -2px 3px rgba(255,255,255,.2),inset 4px 4px 12px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(8px) saturate(1.5);backdrop-filter:blur(8px) saturate(1.5);transition:background .3s,box-shadow .3s}
+#dock .dsel .shn{position:absolute;left:14%;right:14%;top:2px;height:36%;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.26),transparent);pointer-events:none;display:block}
+#dock.press .dsel{background:rgba(255,255,255,.05)}
+#dock .dg button{position:relative;z-index:1;width:68px;height:56px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx2);transition:color .3s;touch-action:pan-y}
+#dock .dg button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#dock .dg button span{font-size:10.5px;font-weight:700;letter-spacing:.1px}
+#dock .dg button.on{color:var(--acc)}
+:root[data-theme=light] #dock .dg button.on{color:#15803d}
+#dock .dbadge{position:absolute;top:6px;right:19px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px rgba(0,0,0,.35)}
+#dock .dplus{width:64px;height:64px;display:grid;place-items:center;color:var(--tx)}
+#dock .dplus svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round}
+[data-mode=pro] #dock .dplus:active{transform:scale(.9)}
+[data-mode=pro] #dock .dplus{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+@media (max-width:380px){#dock .dg button{width:62px}#dock .dg,#dock .dplus{height:60px}#dock .dplus{width:60px}}
 
 /* ======== левая полоса у списка уроков ======== */
 .group.tl .row{padding-left:38px}
