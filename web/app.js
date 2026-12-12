@@ -306,7 +306,13 @@ function lgFilter(id, el, B, pw, blur) {
 const LG_MAX = { lgP: 32, lgS: 26, lgB: 28 };
 const LG_URL = { lgP: "saturate(1.5) brightness(1.06) blur(1.2px)", lgS: "saturate(1.7) brightness(1.18)", lgB: "saturate(1.5) brightness(1.06) blur(1.2px)" };
 /** панель и «+» преломляют всегда; --e (0..1) управляет только бликами капсулы */
-function lgSet(e) { const d = $("#dock"); if (d) d.style.setProperty("--e", e.toFixed(3)); }
+function lgSet(e) {
+  const d = $("#dock"); if (!d) return; d.style.setProperty("--e", e.toFixed(3));
+  const sel = d.querySelector(".dsel"); if (!sel || !sel._lg) return;
+  /* преломление по краям капсулы — только в движении, сила = --e */
+  if (e > .004) { sel._lg.map.setAttribute("scale", (LG_MAX.lgS * e).toFixed(1)); if (!sel._lg.url) { sel.style.backdropFilter = sel.style.webkitBackdropFilter = `url(#lgS) ${LG_URL.lgS}`; sel._lg.url = true; } }
+  else if (sel._lg.url) { sel.style.backdropFilter = sel.style.webkitBackdropFilter = ""; sel._lg.url = false; }
+}
 function lgApply() {
   const d = $("#dock"); if (!d) return;
   if (LG_OK && !Motion.lite) {
@@ -314,6 +320,7 @@ function lgApply() {
       const el = d.querySelector(q); lgFilter(id, el, B, pw, bl);
       el._lg.map.setAttribute("scale", LG_MAX[id]); el.style.backdropFilter = el.style.webkitBackdropFilter = `url(#${id}) ${LG_URL[id]}`;
     });
+    const sel = d.querySelector(".dsel"); lgFilter("lgS", sel, 14, 1.5, .5); lgSet(DK.e);
   }
   d.classList.add("lg-on");
 }
