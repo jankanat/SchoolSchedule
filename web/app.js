@@ -303,7 +303,7 @@ function lgFilter(id, el, B, pw, blur) {
   f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/><feImage href="${lgMap(W, H, B, pw)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="b" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G"/>`;
   el._lg = { id, map: f.querySelector("feDisplacementMap"), url: false };
 }
-const LG_MAX = { lgP: 32, lgS: 26, lgB: 28 };
+const LG_MAX = { lgP: 42, lgS: 34, lgB: 34 };
 const LG_URL = { lgP: "saturate(1.5) brightness(1.06) blur(1.2px)", lgS: "saturate(1.7) brightness(1.18)", lgB: "saturate(1.5) brightness(1.06) blur(1.2px)" };
 /** панель и «+» преломляют всегда; --e (0..1) управляет только бликами капсулы */
 function lgSet(e) {
@@ -348,11 +348,11 @@ function dkDraw(d) {
   const sx = (w / bw) * DK.p, sy = DK.p * (1 - Math.min(.1, st * .16));
   sel.style.transform = `translateX(${cx - bw / 2}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
   /* линза: акцентные иконки внутри капсулы совпадают с серыми снизу; растяжение капсулы гасим, увеличение при нажатии оставляем */
-  const li = sel.querySelector(".dli"), g = sel.parentNode;
+  const li = sel.querySelector(".dli"), g = d.querySelector(".dg");
   if (li) {
     const a = 1 / sx, dd = 1 / sy, h2 = (sel.offsetHeight || 56) / 2; /* обратный масштаб: подписи внутри пилюли не увеличиваются */
     if (li._w !== g.clientWidth) { li._w = g.clientWidth; li.style.width = li._w + "px"; }
-    const dk = g.parentNode, k = Math.max(0, w * DK.p / 2 - 3);
+    const dk = d, k = Math.max(0, w * DK.p / 2 - 3);
     dk.style.setProperty("--ml", (cx - k).toFixed(1) + "px"); dk.style.setProperty("--mr", (cx + k).toFixed(1) + "px"); dk.style.setProperty("--gw", g.clientWidth + "px");
     g.querySelectorAll("button[data-t]").forEach((b) => { if (b._ox !== b.offsetLeft) { b._ox = b.offsetLeft; b.style.setProperty("--ox", b._ox + "px"); } });
     li.style.transform = `matrix(${a.toFixed(4)},0,0,${dd.toFixed(4)},${(bw / 2 - cx * a).toFixed(2)},${(h2 - h2 * dd).toFixed(2)})`;
@@ -391,7 +391,7 @@ function syncDock() {
   let d = $("#dock");
   if (!d) {
     d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", "Разделы");
-    d.innerHTML = `<div class="dg"><i class="dsel"><span class="dlens"><span class="dli">${DOCK.map(([k, t, p]) => `<span class="dlb"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span></span>`).join("")}</span></span><b class="inn"></b><b class="rim"></b><b class="shn"></b></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
+    d.innerHTML = `<div class="dg">` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><i class="dsel"><span class="dlens"><span class="dli">${DOCK.map(([k, t, p]) => `<span class="dlb"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span></span>`).join("")}</span></span><b class="inn"></b><b class="rim"></b><b class="shn"></b></i><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
     document.body.appendChild(d);
     const g = d.querySelector(".dg"), sel = d.querySelector(".dsel");
     let drag = null, skip = 0;

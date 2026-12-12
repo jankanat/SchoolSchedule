@@ -336,7 +336,7 @@ body.detopen #dock{transform:translate(-50%,160%);pointer-events:none}
   background:linear-gradient(140deg,rgba(255,255,255,.95),rgba(255,255,255,.12) 24%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.14) 76%,rgba(255,255,255,.7));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #dock .dg{display:flex;padding:4px;height:64px}
-#dock .dsel{z-index:2;pointer-events:none;position:absolute;left:0;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+#dock .dsel{z-index:2;pointer-events:none;position:absolute;left:0;top:4px;height:56px;width:68px;border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 #dock .dsel .inn{box-shadow:inset 0 1.5px 2px rgba(255,255,255,.6),inset 0 -2px 3px rgba(255,255,255,.22),inset 4px 4px 12px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.14)}
 #dock .dsel .shn{left:14%;right:14%;top:2px;height:36%;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent)}
 #dock .dg button,#dock .dlb{position:relative;z-index:1;width:68px;height:56px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx2);touch-action:pan-y}
@@ -353,7 +353,7 @@ body.detopen #dock{transform:translate(-50%,160%);pointer-events:none}
 #dock .dplus svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round}
 [data-mode=pro] #dock .dplus:active{transform:scale(.9)}
 [data-mode=pro] #dock .dplus{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
-@media (max-width:380px){#dock .dg button,#dock .dlb{width:62px}#dock .dg,#dock .dplus{height:60px}#dock .dplus{width:60px}}
+@media (max-width:380px){#dock .dsel{width:62px;height:52px}#dock .dg button,#dock .dlb{width:62px}#dock .dg,#dock .dplus{height:60px}#dock .dplus{width:60px}}
 
 /* ======== левая полоса у списка уроков ======== */
 .group.tl .row{padding-left:38px}
