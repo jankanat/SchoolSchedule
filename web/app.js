@@ -155,23 +155,23 @@ function scene(kind) {
 function hero(n) {
   const L = n.list;
   const row = (l) => (l ? sj(l.subj) : null);
-  let lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false, sc = "", fx = "";
+  let ac = "", lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false, sc = "", fx = "";
   const hr = new Date().getHours();
   const chip = (t) => `<span class="chip">${esc(t)}</span>`;
   switch (n.phase) {
-    case "LESSON": { const l = L[n.cur], s = row(l); lbl = `Урок ${l.idx + 1} · сейчас`; emo = s.e; name = s.ru; big = n.left; unit = "мин до звонка";
+    case "LESSON": { const l = L[n.cur], s = row(l); ac = s.c; lbl = `Урок ${l.idx + 1} · сейчас`; emo = s.e; name = s.ru; big = n.left; unit = "мин до звонка";
       meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : "");
       bar = `<div class="bar"><i style="width:${Math.round((n.done / n.total) * 100)}%"></i></div>`; break; }
-    case "BREAK": { const l = L[n.next], s = row(l); lbl = "Перемена"; emo = "☕"; sc = "brk"; fx = "steam"; name = `Дальше: ${s.ru}`; big = n.left; unit = "мин до урока";
+    case "BREAK": { const l = L[n.next], s = row(l); ac = s.c; lbl = "Перемена"; emo = "☕"; sc = "brk"; fx = "steam"; name = `Дальше: ${s.ru}`; big = n.left; unit = "мин до урока";
       meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : ""); break; }
-    case "BEFORE": { const l = L[0], s = row(l); lbl = "Скоро школа"; emo = s.e; sc = "dawn"; fx = "sun"; name = `Первый урок: ${s.ru}`; big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? "ч до начала" : "мин до начала";
+    case "BEFORE": { const l = L[0], s = row(l); ac = s.c; lbl = "Скоро школа"; emo = s.e; sc = "dawn"; fx = "sun"; name = `Первый урок: ${s.ru}`; big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? "ч до начала" : "мин до начала";
       meta = chip(fmt(l.start)) + (l.room ? chip("каб. " + l.room) : ""); break; }
     case "AFTER": lbl = "Готово"; emo = "✅"; name = "Уроки на сегодня закончились"; idle = true; sc = hr >= 19 ? "night" : "eve"; fx = hr >= 19 ? "stars" : "sparks"; break;
     case "DAYOFF": lbl = "Выходной"; emo = "🛋️"; name = "Сегодня уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
     case "EMPTY": lbl = "Сегодня"; emo = "🙂"; name = "Уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
     case "HOLIDAY": lbl = "Каникулы"; emo = "🏖️"; name = `${n.hol} каникулы`; idle = true; sc = "sea"; fx = "waves"; break;
   }
-  return `<section class="hero ${idle ? "idle" : ""}" ${sc ? `data-sc="${sc}"` : ""}>${fx ? scene(fx) : ""}<div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
+  return `<section class="hero ${idle ? "idle" : ""}" ${ac ? `style="--sc:${ac}"` : ""} ${sc ? `data-sc="${sc}"` : ""}>${fx ? scene(fx) : ""}<div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
     <div class="name">${esc(name)}</div>${big !== "" ? `<div class="big"><b>${big}</b><span>${unit}</span></div>` : ""}
     ${meta ? `<div class="meta">${meta}</div>` : ""}${bar}</section>`;
 }
