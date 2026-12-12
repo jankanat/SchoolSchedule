@@ -319,24 +319,25 @@ body{font-feature-settings:"tnum" 1,"cv11" 1,"ss01" 1;font-variant-numeric:tabul
 .day,.round,.btn,.small,.row,.chip{transition-duration:var(--t-fast);transition-timing-function:var(--e-out)}
 [data-mode=none] .hero::before{display:none}
 
-/* ======== нижняя панель: Liquid Glass ======== */
+/* ======== нижняя панель: Liquid Glass (блики и преломление включаются только в движении, --e = 0..1) ======== */
 #app{padding-bottom:max(120px,calc(104px + env(safe-area-inset-bottom)))}
-#dock{--gl:rgba(34,36,46,.30);--gl2:rgba(255,255,255,.12);position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;transform:translateX(-50%);display:flex;gap:10px;align-items:center;transition:transform .6s cubic-bezier(.2,.9,.25,1)}
-:root[data-theme=light] #dock{--gl:rgba(255,255,255,.38);--gl2:rgba(255,255,255,.55)}
+#dock{--e:0;--gl:rgba(34,36,46,.34);--gl2:rgba(255,255,255,.11);position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;transform:translateX(-50%);display:flex;gap:10px;align-items:center;transition:transform .6s cubic-bezier(.2,.9,.25,1)}
+:root[data-theme=light] #dock{--gl:rgba(255,255,255,.5);--gl2:rgba(255,255,255,.7)}
 #dock.hide{transform:translate(-50%,160%)}
 body.detopen #dock{transform:translate(-50%,160%);pointer-events:none}
 #dock .dg,#dock .dplus{position:relative;border-radius:99px;background:var(--gl);-webkit-backdrop-filter:blur(22px) saturate(1.7);backdrop-filter:blur(22px) saturate(1.7);
-  box-shadow:inset 0 1.5px 2px rgba(255,255,255,.32),inset 0 -2px 3px rgba(255,255,255,.12),inset 5px 5px 14px rgba(255,255,255,.05),0 14px 36px rgba(0,0,0,.38),0 2px 8px rgba(0,0,0,.22)}
-:root[data-theme=light] #dock .dg,:root[data-theme=light] #dock .dplus{box-shadow:inset 0 1.5px 2px rgba(255,255,255,.9),inset 0 -2px 3px rgba(255,255,255,.4),0 12px 32px rgba(20,24,40,.18),0 2px 8px rgba(20,24,40,.1)}
-#dock.lg-on .dg,#dock.lg-on .dplus{background:var(--gl)}
-#dock .rim{position:absolute;inset:0;border-radius:inherit;padding:1.3px;pointer-events:none;display:block;
+  box-shadow:0 0 0 1px rgba(255,255,255,.07),0 12px 32px rgba(0,0,0,.32),0 2px 6px rgba(0,0,0,.18)}
+:root[data-theme=light] #dock .dg,:root[data-theme=light] #dock .dplus{box-shadow:0 0 0 1px rgba(20,24,40,.06),0 10px 28px rgba(20,24,40,.14),0 2px 6px rgba(20,24,40,.08)}
+#dock .inn,#dock .rim,#dock .shn{display:block;position:absolute;pointer-events:none;opacity:var(--e)}
+#dock .inn{inset:0;border-radius:inherit;box-shadow:inset 0 1.5px 2px rgba(255,255,255,.36),inset 0 -2px 3px rgba(255,255,255,.14),inset 5px 5px 14px rgba(255,255,255,.06)}
+:root[data-theme=light] #dock .inn{box-shadow:inset 0 1.5px 2px rgba(255,255,255,.95),inset 0 -2px 3px rgba(255,255,255,.5)}
+#dock .rim{inset:0;border-radius:inherit;padding:1.3px;
   background:linear-gradient(140deg,rgba(255,255,255,.95),rgba(255,255,255,.12) 24%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.14) 76%,rgba(255,255,255,.7));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #dock .dg{display:flex;padding:4px;height:64px}
-#dock .dsel{position:absolute;left:0;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;
-  box-shadow:inset 0 1.5px 2px rgba(255,255,255,.55),inset 0 -2px 3px rgba(255,255,255,.2),inset 4px 4px 12px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.18);-webkit-backdrop-filter:blur(8px) saturate(1.5);backdrop-filter:blur(8px) saturate(1.5);transition:background .3s,box-shadow .3s}
-#dock .dsel .shn{position:absolute;left:14%;right:14%;top:2px;height:36%;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.26),transparent);pointer-events:none;display:block}
-#dock.press .dsel{background:rgba(255,255,255,.05)}
+#dock .dsel{position:absolute;left:0;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+#dock .dsel .inn{box-shadow:inset 0 1.5px 2px rgba(255,255,255,.6),inset 0 -2px 3px rgba(255,255,255,.22),inset 4px 4px 12px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.14)}
+#dock .dsel .shn{left:14%;right:14%;top:2px;height:36%;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent)}
 #dock .dg button{position:relative;z-index:1;width:68px;height:56px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx2);transition:color .3s;touch-action:pan-y}
 #dock .dg button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #dock .dg button span{font-size:10.5px;font-weight:700;letter-spacing:.1px}

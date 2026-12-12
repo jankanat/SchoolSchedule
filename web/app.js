@@ -295,18 +295,31 @@ function lgMap(W, H, B, pw) {
   }
   g.putImageData(im, 0, 0); return (lgCache[key] = cv.toDataURL());
 }
-function lgFilter(id, el, B, pw, scale, blur) {
+function lgFilter(id, el, B, pw, blur) {
   const W = Math.round(el.offsetWidth), H = Math.round(el.offsetHeight); if (!W || !H) return;
   let svg = $("#lgdefs"); if (!svg) { svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.id = "lgdefs"; svg.setAttribute("width", 0); svg.setAttribute("height", 0); svg.style.position = "absolute"; document.body.appendChild(svg); }
   let f = svg.querySelector("#" + id); if (!f) { f = document.createElementNS("http://www.w3.org/2000/svg", "filter"); f.id = id; svg.appendChild(f); }
   f.setAttribute("filterUnits", "userSpaceOnUse"); f.setAttribute("x", 0); f.setAttribute("y", 0); f.setAttribute("width", W); f.setAttribute("height", H); f.setAttribute("color-interpolation-filters", "sRGB");
-  f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/><feImage href="${lgMap(W, H, B, pw)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="b" in2="m" scale="${scale}" xChannelSelector="R" yChannelSelector="G"/>`;
-  const sat = id === "lgS" ? "saturate(1.7) brightness(1.18)" : "saturate(1.5) brightness(1.06) blur(1.2px)";
-  el.style.backdropFilter = el.style.webkitBackdropFilter = `url(#${id}) ${sat}`;
+  f.innerHTML = `<feGaussianBlur in="SourceGraphic" stdDeviation="${blur}" result="b"/><feImage href="${lgMap(W, H, B, pw)}" x="0" y="0" width="${W}" height="${H}" preserveAspectRatio="none" result="m"/><feDisplacementMap in="b" in2="m" scale="0" xChannelSelector="R" yChannelSelector="G"/>`;
+  el._lg = { id, map: f.querySelector("feDisplacementMap"), url: false };
+}
+const LG_MAX = { lgP: 32, lgS: 26, lgB: 28 };
+const LG_URL = { lgP: "saturate(1.5) brightness(1.06) blur(1.2px)", lgS: "saturate(1.7) brightness(1.18)", lgB: "saturate(1.5) brightness(1.06) blur(1.2px)" };
+/** сила эффекта 0..1: на покое преломления нет, при движении плавно появляется */
+function lgSet(e) {
+  const d = $("#dock"); if (!d) return; d.style.setProperty("--e", e.toFixed(3));
+  if (!LG_OK) return;
+  [".dg", ".dsel", ".dplus"].forEach((q) => {
+    const el = d.querySelector(q), l = el && el._lg; if (!l) return;
+    const on = e > 0.02;
+    if (on && !l.url) { el.style.backdropFilter = el.style.webkitBackdropFilter = `url(#${l.id}) ${LG_URL[l.id]}`; l.url = true; }
+    else if (!on && l.url) { el.style.backdropFilter = el.style.webkitBackdropFilter = ""; l.url = false; }
+    if (on) l.map.setAttribute("scale", (LG_MAX[l.id] * e).toFixed(2));
+  });
 }
 function lgApply() {
-  if (!LG_OK || Motion.lite) return; const d = $("#dock"); if (!d) return;
-  lgFilter("lgP", d.querySelector(".dg"), 15, 2.2, 32, 1.1); lgFilter("lgS", d.querySelector(".dsel"), 14, 1.5, 26, .5); lgFilter("lgB", d.querySelector(".dplus"), 14, 2.2, 28, .9);
+  const d = $("#dock"); if (!d) return;
+  if (LG_OK && !Motion.lite) { lgFilter("lgP", d.querySelector(".dg"), 15, 2.2, 1.1); lgFilter("lgS", d.querySelector(".dsel"), 14, 1.5, .5); lgFilter("lgB", d.querySelector(".dplus"), 14, 2.2, .9); }
   d.classList.add("lg-on");
 }
 
@@ -322,51 +335,84 @@ function goTab(k) {
 }
 const dockIdx = () => Math.max(0, DOCK.findIndex((x) => x[0] === view));
 let dockAt = -1;
+/* настоящая пружина: у капсулы две кромки (ведущая жёсткая, отстающая мягкая), нажатие тоже пружина; всё прерываемо и сохраняет скорость */
+const DK = { xl: 0, xr: 0, vl: 0, vr: 0, tl: 0, tr: 0, p: 1, vp: 0, tp: 1, e: 0, drag: 0, run: 0, last: 0, press: 0, pulse: 0 };
+function dkTabBounds(d, i) {
+  const sel = d.querySelector(".dsel"), b = d.querySelectorAll(".dg button[data-t]")[i]; if (!b) return null;
+  const bw = sel.offsetWidth, l = b.offsetLeft + (b.offsetWidth - bw) / 2; return { l, r: l + bw, bw };
+}
+function dkDraw(d) {
+  const sel = d.querySelector(".dsel"), bw = sel.offsetWidth || 1, w = DK.xr - DK.xl, cx = (DK.xl + DK.xr) / 2, st = Math.max(0, w / bw - 1);
+  const sx = (w / bw) * DK.p, sy = DK.p * (1 - Math.min(.1, st * .16));
+  sel.style.transform = `translateX(${cx - bw / 2}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+}
+function dkSpring(x, v, t, k, z, dt) { const c = 2 * z * Math.sqrt(k), a = -k * (x - t) - c * v; v += a * dt; return [x + v * dt, v]; }
+function dkStep(ts) {
+  const d = $("#dock"); if (!d) { DK.run = 0; return; }
+  const dt = Math.min(.034, (ts - DK.last) / 1000 || .016); DK.last = ts;
+  const pro = Motion.mode === "pro", z = pro ? .66 : 1;
+  const dir = (DK.tl + DK.tr) / 2 >= (DK.xl + DK.xr) / 2 ? 1 : -1;
+  const kl = DK.drag ? 650 : dir > 0 ? 150 : 330, kr = DK.drag ? 650 : dir > 0 ? 330 : 150;
+  for (let i = 0; i < 2; i++) {
+    const h = dt / 2;
+    [DK.xl, DK.vl] = dkSpring(DK.xl, DK.vl, DK.tl, kl, DK.drag ? .9 : z, h);
+    [DK.xr, DK.vr] = dkSpring(DK.xr, DK.vr, DK.tr, kr, DK.drag ? .9 : z, h);
+    [DK.p, DK.vp] = dkSpring(DK.p, DK.vp, DK.tp, 380, .62, h);
+  }
+  const speed = Math.max(Math.abs(DK.vl), Math.abs(DK.vr));
+  const active = DK.drag || DK.press || speed > 28 || Math.abs(DK.p - 1) > .015 || performance.now() < DK.pulse;
+  const tgt = active ? 1 : 0; DK.e += (tgt - DK.e) * (1 - Math.exp(-dt / (tgt ? .07 : .2)));
+  const settled = Math.abs(DK.xl - DK.tl) < .15 && Math.abs(DK.xr - DK.tr) < .15 && speed < 4 && Math.abs(DK.p - DK.tp) < .002 && Math.abs(DK.vp) < .05;
+  if (settled) { DK.xl = DK.tl; DK.xr = DK.tr; DK.vl = DK.vr = 0; DK.p = DK.tp; DK.vp = 0; }
+  dkDraw(d);
+  if (settled && !active && DK.e < .004) { DK.e = 0; DK.run = 0; lgSet(0); return; }
+  lgSet(DK.e); requestAnimationFrame(dkStep);
+}
+function dkKick(ms) { if (ms) DK.pulse = Math.max(DK.pulse, performance.now() + ms); if (!DK.run) { DK.run = 1; DK.last = performance.now(); requestAnimationFrame(dkStep); } }
 function dockPlace(d, i, animate) {
-  const sel = d.querySelector(".dsel"), btns = d.querySelectorAll(".dg button[data-t]"), b = btns[i]; if (!b) return;
-  const x = b.offsetLeft + (b.offsetWidth - sel.offsetWidth) / 2;
-  const from = sel._x == null ? x : sel._x; sel._x = x;
-  if (!animate || from === x || Motion.mode === "none") { sel.style.transform = `translateX(${x}px)`; return; }
-  const dist = Math.abs(x - from), k = Math.min(.55, dist / 260), dir = x > from ? 1 : -1;
-  if (Motion.mode === "pro") {
-    sel.animate([
-      { transform: `translateX(${from}px) scale(1.1,1.1)` },
-      { transform: `translateX(${from + (x - from) * .55}px) scale(${1.1 + k},${1.1 - k * .22})`, offset: .38 },
-      { transform: `translateX(${x + dir * 6}px) scale(1.06,1.06)`, offset: .72 },
-      { transform: `translateX(${x}px) scale(1,1)` }], { duration: 640, easing: "cubic-bezier(.3,1.1,.4,1)" });
-  } else sel.animate([{ transform: `translateX(${from}px)` }, { transform: `translateX(${x}px)` }], { duration: 240, easing: "ease-out" });
-  sel.style.transform = `translateX(${x}px)`;
+  const t = dkTabBounds(d, i); if (!t) return;
+  DK.tl = t.l; DK.tr = t.r;
+  if (!animate || Motion.mode === "none" || DK.xr === 0) { DK.xl = t.l; DK.xr = t.r; DK.vl = DK.vr = 0; dkDraw(d); return; }
+  dkKick(350);
 }
 function syncDock() {
   let d = $("#dock");
   if (!d) {
     d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", "Разделы");
-    d.innerHTML = `<div class="dg"><i class="dsel"><b class="rim"></b><b class="shn"></b></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="rim"></b></div><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="rim"></b></button>`;
+    d.innerHTML = `<div class="dg"><i class="dsel"><b class="inn"></b><b class="rim"></b><b class="shn"></b></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
     document.body.appendChild(d);
     const g = d.querySelector(".dg"), sel = d.querySelector(".dsel");
     let drag = null, skip = 0;
-    d.querySelector(".dplus").onclick = () => { Motion.vib(10); view = "hw"; render(); scrollTo(0, 0); setTimeout(() => openHw(), 60); };
+    d.querySelector(".dplus").onclick = () => { Motion.vib(10); dkKick(500); view = "hw"; render(); scrollTo(0, 0); setTimeout(() => openHw(), 60); };
+    d.querySelector(".dplus").addEventListener("pointerdown", () => dkKick(450));
     g.addEventListener("click", (e) => { if (skip) { skip = 0; return; } const b = e.target.closest("button[data-t]"); if (!b) return; Motion.vib(8); goTab(b.dataset.t); });
-    g.addEventListener("pointerdown", (e) => { if (!e.target.closest("button[data-t]")) return; drag = { x0: e.clientX, moved: 0, base: sel._x || 0, v: 0, lx: e.clientX, lt: performance.now() }; d.classList.add("press"); if (Motion.mode === "pro") { sel.style.transition = "transform .4s cubic-bezier(.3,1.6,.5,1),background .3s,box-shadow .3s"; sel.style.transform = `translateX(${sel._x || 0}px) scale(1.14)`; } });
+    g.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest("button[data-t]")) return;
+      drag = { x0: e.clientX, moved: 0, l0: DK.xl };
+      DK.press = 1; DK.tp = Motion.mode === "pro" ? 1.14 : 1; dkKick();
+    });
     addEventListener("pointermove", (e) => {
-      if (!drag) return; const dx = e.clientX - drag.x0; if (Math.abs(dx) > 6 && !drag.moved) { drag.moved = 1; sel.style.transition = "background .3s,box-shadow .3s"; } if (!drag.moved) return;
-      const max = g.offsetWidth - sel.offsetWidth - 4, x = Math.min(max, Math.max(4, drag.base + dx)), n = performance.now();
-      drag.v = (e.clientX - drag.lx) / (n - drag.lt + 1); drag.lx = e.clientX; drag.lt = n;
-      const st = Math.min(.3, Math.abs(drag.v) * .22); sel.style.transform = `translateX(${x}px) scale(${1.12 + st},${1.12 - st * .2})`; drag.x = x;
+      if (!drag) return; const dx = e.clientX - drag.x0; if (Math.abs(dx) > 6) drag.moved = 1; if (!drag.moved) return;
+      const bw = sel.offsetWidth, max = g.offsetWidth - bw - 4, x = Math.min(max, Math.max(4, drag.l0 + dx));
+      DK.drag = 1; DK.tl = x; DK.tr = x + bw; dkKick();
     });
     const end = () => {
-      if (!drag) return; const dr = drag; drag = null; d.classList.remove("press"); sel.style.transition = "";
+      if (!drag) return; const dr = drag; drag = null; DK.press = 0; DK.tp = 1; DK.drag = 0;
       if (dr.moved) {
         skip = 1; setTimeout(() => (skip = 0), 60);
-        const btns = [...g.querySelectorAll("button[data-t]")], cx = dr.x + sel.offsetWidth / 2;
-        let bi = 0, bd = 1e9; btns.forEach((b, i) => { const dd = Math.abs(b.offsetLeft + b.offsetWidth / 2 - cx); if (dd < bd) { bd = dd; bi = i; } });
-        sel._x = dr.x; Motion.vib(8);
-        const k = DOCK[bi][0]; if (k === "set") { dockPlace(d, dockIdx(), true); openSettings(); } else { view === k ? dockPlace(d, bi, true) : goTab(k); dockPlace(d, dockIdx(), true); }
-      } else { sel.style.transition = "transform .45s cubic-bezier(.3,1.5,.5,1),background .3s,box-shadow .3s"; sel.style.transform = `translateX(${sel._x || 0}px)`; setTimeout(() => (sel.style.transition = ""), 480); }
+        const btns = [...g.querySelectorAll("button[data-t]")], cxm = (DK.xl + DK.xr) / 2;
+        let bi = 0, bd = 1e9; btns.forEach((b, i) => { const dd = Math.abs(b.offsetLeft + b.offsetWidth / 2 - cxm); if (dd < bd) { bd = dd; bi = i; } });
+        Motion.vib(8);
+        const k = DOCK[bi][0];
+        if (k === "set") { dockPlace(d, dockIdx(), true); openSettings(); }
+        else if (k === view) dockPlace(d, bi, true);
+        else goTab(k);
+      } else dockPlace(d, dockIdx(), true);
+      dkKick();
     };
     addEventListener("pointerup", end); addEventListener("pointercancel", end);
-    let ly = 0;
-    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) d.classList.add("hide"); else if (y < ly - 8 || y < 100) d.classList.remove("hide"); ly = y; }, { passive: true });
+    let ly = 0, sp = 0;
+    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) d.classList.add("hide"); else if (y < ly - 8 || y < 100) d.classList.remove("hide"); ly = y; if (!sp) { sp = 1; setTimeout(() => (sp = 0), 120); dkKick(260); } }, { passive: true });
     let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dockPlace(d, dockIdx(), false); lgApply(); }, 120); });
     document.fonts && document.fonts.ready.then(() => { dockPlace(d, dockIdx(), false); lgApply(); });
   }
