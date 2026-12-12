@@ -343,7 +343,7 @@ function dkDraw(d) {
   /* линза: акцентные иконки внутри капсулы совпадают с серыми снизу; растяжение капсулы гасим, увеличение при нажатии оставляем */
   const li = sel.querySelector(".dli"), g = sel.parentNode;
   if (li) {
-    const a = bw / Math.max(1, w), dd = DK.p / sy, h2 = (sel.offsetHeight || 56) / 2;
+    const a = 1 / sx, dd = 1 / sy, h2 = (sel.offsetHeight || 56) / 2; /* обратный масштаб: подписи внутри пилюли не увеличиваются */
     if (li._w !== g.clientWidth) { li._w = g.clientWidth; li.style.width = li._w + "px"; }
     const dk = g.parentNode, k = Math.max(0, w * DK.p / 2 - 3);
     dk.style.setProperty("--ml", (cx - k).toFixed(1) + "px"); dk.style.setProperty("--mr", (cx + k).toFixed(1) + "px"); dk.style.setProperty("--gw", g.clientWidth + "px");
