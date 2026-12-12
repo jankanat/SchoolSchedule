@@ -438,3 +438,7 @@ body.detopen{overflow:hidden}
 .hero[data-soon] .big b{color:#fbbf24;transition:color .9s}
 @keyframes hpl{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
 [data-mode=pro] .hero[data-soon="2"] .big{animation:hpl 1s ease-in-out infinite;transform-origin:left center}
+
+/* длинные подписи на казахском помещаются в кнопки панели */
+#dock .dg button span,#dock .dlb span{white-space:nowrap}
+:lang(kk) #dock .dg button span,:lang(kk) #dock .dlb span{font-size:9.2px;letter-spacing:0}

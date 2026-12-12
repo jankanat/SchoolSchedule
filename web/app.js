@@ -2,7 +2,7 @@
 /* Расписание (веб). Данные пока только в браузере (localStorage). */
 
 /* ---------- каталог (как в приложении Android) ---------- */
-const S = (id, ru, e, c, r) => ({ id, ru, e, c, r });
+const S = (id, ru, e, c, r) => ({ id, get ru() { return SUBJ_NAME(id, ru); }, e, c, r });
 const SUBJ = [
   S("math","Математика","🧮","#FF9F0A","313"), S("algebra","Алгебра","➗","#FF9F0A","313"), S("geometry","Геометрия","📐","#FF7A45","313"),
   S("rus","Русский язык","✏️","#FF453A","205"), S("ruslit","Русская литература","📖","#FF375F","205"), S("literature","Литература","📖","#FF375F","205"),
@@ -89,9 +89,9 @@ const canEdit = () => !cls || !!cls.editor;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const mondayOf = (d) => addDays(new Date(d.getFullYear(), d.getMonth(), d.getDate()), -((d.getDay() + 6) % 7));
-const DOW = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
-const DOWL = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"];
-const MON = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
+const DOW = CAL.dow;
+const DOWL = CAL.dowl;
+const MON = CAL.mon;
 const fmt = (m) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
 const holidayOn = (d) => { const k = iso(d); const h = (HOL[st.program] || HOL.kz).find((x) => k >= x[1] && k <= x[2]); return h ? h[0] : null; };
 const days = () => (st.six ? 6 : 5);
@@ -159,18 +159,18 @@ function hero(n) {
   const hr = new Date().getHours();
   const chip = (t) => `<span class="chip">${esc(t)}</span>`;
   switch (n.phase) {
-    case "LESSON": { const l = L[n.cur], s = row(l); ac = s.c; lbl = `Урок ${l.idx + 1} · сейчас`; emo = s.e; name = s.ru; big = n.left; unit = "мин до звонка";
-      meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : "");
+    case "LESSON": { const l = L[n.cur], s = row(l); ac = s.c; lbl = T("Урок {0} · сейчас", l.idx + 1); emo = s.e; name = s.ru; big = n.left; unit = T("мин до звонка");
+      meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip(T("каб. {0}", l.room)) : "");
       pct = Math.round((n.done / n.total) * 100); soon = n.left <= 2 ? 2 : n.left <= 5 ? 1 : 0;
       bar = `<div class="bar"><i style="width:${pct}%"></i></div>`; break; }
-    case "BREAK": { const l = L[n.next], s = row(l); ac = s.c; lbl = "Перемена"; emo = "☕"; sc = "brk"; fx = "steam"; name = `Дальше: ${s.ru}`; big = n.left; unit = "мин до урока";
-      meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : ""); break; }
-    case "BEFORE": { const l = L[0], s = row(l); ac = s.c; lbl = "Скоро школа"; emo = s.e; sc = "dawn"; fx = "sun"; name = `Первый урок: ${s.ru}`; big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? "ч до начала" : "мин до начала";
-      meta = chip(fmt(l.start)) + (l.room ? chip("каб. " + l.room) : ""); break; }
-    case "AFTER": lbl = "Готово"; emo = "✅"; name = "Уроки на сегодня закончились"; idle = true; sc = hr >= 19 ? "night" : "eve"; fx = hr >= 19 ? "stars" : "sparks"; break;
-    case "DAYOFF": lbl = "Выходной"; emo = "🛋️"; name = "Сегодня уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
-    case "EMPTY": lbl = "Сегодня"; emo = "🙂"; name = "Уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
-    case "HOLIDAY": lbl = "Каникулы"; emo = "🏖️"; name = `${n.hol} каникулы`; idle = true; sc = "sea"; fx = "waves"; break;
+    case "BREAK": { const l = L[n.next], s = row(l); ac = s.c; lbl = T("Перемена"); emo = "☕"; sc = "brk"; fx = "steam"; name = T("Дальше: {0}", s.ru); big = n.left; unit = T("мин до урока");
+      meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip(T("каб. {0}", l.room)) : ""); break; }
+    case "BEFORE": { const l = L[0], s = row(l); ac = s.c; lbl = T("Скоро школа"); emo = s.e; sc = "dawn"; fx = "sun"; name = T("Первый урок: {0}", s.ru); big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? T("ч до начала") : T("мин до начала");
+      meta = chip(fmt(l.start)) + (l.room ? chip(T("каб. {0}", l.room)) : ""); break; }
+    case "AFTER": lbl = T("Готово"); emo = "✅"; name = T("Уроки на сегодня закончились"); idle = true; sc = hr >= 19 ? "night" : "eve"; fx = hr >= 19 ? "stars" : "sparks"; break;
+    case "DAYOFF": lbl = T("Выходной"); emo = "🛋️"; name = T("Сегодня уроков нет"); idle = true; sc = "rest"; fx = "zzz"; break;
+    case "EMPTY": lbl = T("Сегодня"); emo = "🙂"; name = T("Уроков нет"); idle = true; sc = "rest"; fx = "zzz"; break;
+    case "HOLIDAY": lbl = T("Каникулы"); emo = "🏖️"; name = T("{0} каникулы", T(n.hol)); idle = true; sc = "sea"; fx = "waves"; break;
   }
   return `<section class="hero ${idle ? "idle" : ""}" ${ac ? `style="--sc:${ac}"` : ""} ${sc ? `data-sc="${sc}"` : ""} ${soon ? `data-soon="${soon}"` : ""}>${fx ? scene(fx) : ""}${pct >= 0 ? `<div class="liqwrap" aria-hidden="true"><div class="liq" data-p="${pct}" data-soon="${soon}" style="transform:translateY(${100 - pct}%)"><svg class="wave w2" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 20Q100 2 200 20T400 20T600 20T800 20V40H0Z"/></svg><svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22Q100 40 200 22T400 22T600 22T800 22V40H0Z"/></svg></div></div>` : ""}<div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
     <div class="name">${esc(name)}</div>${big !== "" ? `<div class="big"><b>${big}</b><span>${unit}</span></div>` : ""}
@@ -180,7 +180,7 @@ function hero(n) {
 function strip() {
   const mon = addDays(mondayOf(new Date()), weekShift * 7);
   const today = iso(new Date());
-  let h = '<div class="days" data-k="days" role="tablist" aria-label="Дни недели">';
+  let h = `<div class="days" data-k="days" role="tablist" aria-label="${T("Дни недели")}">`;
   for (let i = 0; i < days(); i++) {
     const d = addDays(mon, i), k = iso(d), has = lessonsOf(d).length > 0 && !holidayOn(d);
     h += `<button class="day ${k === sel ? "on" : ""} ${k === today ? "today" : ""} ${has ? "has" : ""}" role="tab" aria-selected="${k === sel}" data-d="${k}">
@@ -198,18 +198,18 @@ function list() {
   const ed = canEdit() && !hol;
   const m = new Date().getHours() * 60 + new Date().getMinutes();
   const title = `${DOWL[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MON[d.getMonth()]}`;
-  let h = `<div class="cap">${title[0].toUpperCase() + title.slice(1)}${ls.length ? ` · ${ls.length} ${ls.length === 1 ? "урок" : ls.length < 5 ? "урока" : "уроков"}` : ""}</div><div class="group${all.length ? " tl" : ""}">`;
-  if (!all.length) h += `<div class="empty">${hol ? hol + " каникулы <span class=\"bob\">🏖️</span>" : "В этот день уроков нет <span class=\"bob\">😌</span>"}</div>`;
+  let h = `<div class="cap">${title[0].toUpperCase() + title.slice(1)}${ls.length ? ` · ${ls.length} ${PL(ls.length, T("урок"), T("урока"), T("уроков"))}` : ""}</div><div class="group${all.length ? " tl" : ""}">`;
+  if (!all.length) h += `<div class="empty">${hol ? T("{0} каникулы", T(hol)) + ' <span class="bob">🏖️</span>' : T("В этот день уроков нет") + ' <span class="bob">😌</span>'}</div>`;
   all.forEach((l, k) => {
     const s = sj(l.subj);
     const cur = isToday && !l.cancelled && m >= l.start && m < l.end, past = isToday && m >= l.end;
     const pr = cur ? Math.round(((m - l.start) / (l.end - l.start)) * 100) : 0;
     h += `<div class="row ${cur ? "cur" : ""} ${past ? "past" : ""} ${l.cancelled ? "cx" : ""} ed ${isToday ? "td" : ""} ${k === 0 ? "first" : ""} ${k === all.length - 1 ? "last" : ""}" data-i="${l.idx}" role="button" tabindex="0" style="--tc:${s.c};--p:${pr}%"><i class="tls"></i><i class="tld"></i><div class="tm"><b>${fmt(l.start)}</b>${fmt(l.end)}</div>
       <div class="tile" style="background:${s.c}33">${s.e}</div>
-      <div class="rn"><b>${esc(s.ru)}</b><span>${l.cancelled ? "урок отменён" : (l.room ? "каб. " + esc(l.room) : "&nbsp;") + (l.replaced ? " · замена" : "")}</span></div>
+      <div class="rn"><b>${esc(s.ru)}</b><span>${l.cancelled ? T("урок отменён") : (l.room ? T("каб. {0}", esc(l.room)) : "&nbsp;") + (l.replaced ? T(" · замена") : "")}</span></div>
       <div class="num">${l.idx + 1}</div></div>`;
   });
-  if (ed && all.length < bellsFor().length) h += `<button class="row addrow" id="addl">+ Добавить урок</button>`;
+  if (ed && all.length < bellsFor().length) h += `<button class="row addrow" id="addl">${T("+ Добавить урок")}</button>`;
   return h + "</div>";
 }
 
@@ -222,12 +222,12 @@ function weekHtml() {
   const m = today.getHours() * 60 + today.getMinutes(), tk = iso(today);
   const a = cols[0].d, z = cols[nd - 1].d;
   const range = a.getMonth() === z.getMonth() ? `${a.getDate()}–${z.getDate()} ${MON[z.getMonth()]}` : `${a.getDate()} ${MON[a.getMonth()]} – ${z.getDate()} ${MON[z.getMonth()]}`;
-  let h = `<div class="wknav"><button class="round" id="wp" aria-label="Прошлая неделя"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
-    <div class="wkt"><b>${range}</b>${weekShift !== 0 ? `<button class="link" id="wt">К текущей неделе</button>` : ""}</div>
-    <button class="round" id="wn" aria-label="Следующая неделя"><svg viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></div>
+  let h = `<div class="wknav"><button class="round" id="wp" aria-label="${T("Прошлая неделя")}"><svg viewBox="0 0 24 24"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg></button>
+    <div class="wkt"><b>${range}</b>${weekShift !== 0 ? `<button class="link" id="wt">${T("К текущей неделе")}</button>` : ""}</div>
+    <button class="round" id="wn" aria-label="${T("Следующая неделя")}"><svg viewBox="0 0 24 24"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg></button></div>
     <div class="wk" style="--n:${nd}"><div></div>`;
   cols.forEach((c) => (h += `<button class="wh ${iso(c.d) === tk ? "today" : ""}" data-d="${iso(c.d)}"><small>${DOW[(c.d.getDay() + 6) % 7]}</small><b>${c.d.getDate()}</b>${c.hol ? "🏖️" : ""}</button>`));
-  if (!rows) h += `<div class="wempty" style="grid-column:1/-1">На этой неделе уроков нет</div>`;
+  if (!rows) h += `<div class="wempty" style="grid-column:1/-1">${T("На этой неделе уроков нет")}</div>`;
   for (let r = 0; r < rows; r++) {
     h += `<div class="wt"><b>${bells[r] ? fmt(bells[r].start) : ""}</b><span>${r + 1}</span></div>`;
     cols.forEach((c) => {
@@ -235,7 +235,7 @@ function weekHtml() {
       if (!l) { h += `<div class="cell empty0"></div>`; return; }
       const s = sj(l.subj), cur = iso(c.d) === tk && !l.cancelled && m >= l.start && m < l.end;
       h += `<div class="cell ${cur ? "cur" : ""} ${l.cancelled ? "cx" : ""} ${ed ? "ed" : ""}" ${ed ? `data-d="${iso(c.d)}" data-i="${r}" role="button" tabindex="0"` : ""} style="--tc:${s.c}">
-        <span class="ce">${s.e}</span><span class="cn">${esc(s.ru)}</span><span class="cr">${l.cancelled ? "отмена" : esc(l.room)}${l.replaced && !l.cancelled ? " •" : ""}</span></div>`;
+        <span class="ce">${s.e}</span><span class="cn">${esc(s.ru)}</span><span class="cr">${l.cancelled ? T("отмена") : esc(l.room)}${l.replaced && !l.cancelled ? " •" : ""}</span></div>`;
     });
   }
   return h + "</div>";
@@ -246,13 +246,13 @@ function render() {
   const t = new Date();
   const dn = DOWL[(t.getDay() + 6) % 7];
   let body;
-  if (view === "week") body = `<div class="wkwrap">${weekHtml()}</div><p class="note">${canEdit() ? "Нажмите на урок, чтобы заменить, отменить или поправить его." : "Это расписание класса, его правят создатель и редакторы."}</p>`;
-  else if (view === "hw") body = `<div class="hwpage">${hwHtml()}<p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div>`;
+  if (view === "week") body = `<div class="wkwrap">${weekHtml()}</div><p class="note">${canEdit() ? T("Нажмите на урок, чтобы заменить, отменить или поправить его.") : T("Это расписание класса, его правят создатель и редакторы.")}</p>`;
+  else if (view === "hw") body = `<div class="hwpage">${hwHtml()}<p class="note">${cls ? T("Класс виден всем, у кого есть код.") : T("Без класса данные хранятся только в этом браузере.")}</p></div>`;
   else body = `<div class="cols"><div class="l">${hero(nowInfo())}${strip()}</div><div class="r">${list()}${hwHtml()}
-    <p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div></div>`;
+    <p class="note">${cls ? T("Класс виден всем, у кого есть код.") : T("Без класса данные хранятся только в этом браузере.")}</p></div></div>`;
   const nav = Motion.nav; Motion.nav = null;
-  const out = `<header class="top"><div><h1>${view === "week" ? "Неделя" : view === "hw" ? "Домашка" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
-    <button class="round" id="gear" aria-label="Настройки">${GEAR}</button></header>
+  const out = `<header class="top"><div><h1>${view === "week" ? T("Неделя") : view === "hw" ? T("Домашка") : T("Главная")}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${T("{0} кл · {1} смена", st.grade, st.shift)}</div></div>
+    <button class="round" id="gear" aria-label="${T("Настройки")}">${GEAR}</button></header>
     ${body}`;
   if (out === render.last) return;     // ничего не изменилось: не трогаем страницу, анимации не сбрасываются
   render.last = out; $("#app").innerHTML = out;
@@ -291,20 +291,20 @@ function syncTop() {
   let b = $("#tbar");
   if (!b) {
     b = document.createElement("div"); b.id = "tbar";
-    b.innerHTML = `<b class="tbt"></b><button class="round tbg" aria-label="Настройки">${GEAR}</button>`;
+    b.innerHTML = `<b class="tbt"></b><button class="round tbg" aria-label="${T("Настройки")}">${GEAR}</button>`;
     document.body.appendChild(b); b.querySelector(".tbg").onclick = openSettings;
     const upd = () => { const p = Math.max(0, Math.min(1, (scrollY - 8) / 56)); document.documentElement.style.setProperty("--tp", p.toFixed(3)); b.classList.toggle("on", p > .6); };
     addEventListener("scroll", upd, { passive: true }); upd();
   }
-  b.querySelector(".tbt").textContent = view === "week" ? "Неделя" : view === "hw" ? "Домашка" : "Главная";
+  b.querySelector(".tbt").textContent = view === "week" ? T("Неделя") : view === "hw" ? T("Домашка") : T("Главная");
 }
 
 /* ---------- нижняя панель ---------- */
 const DOCK = [
-  ["day", "Сегодня", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
-  ["week", "Неделя", '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3.5v3M15 3.5v3"/>'],
-  ["hw", "Домашка", '<path d="M5 6.5h14M5 12h14M5 17.5h8"/>'],
-  ["set", "Опции", '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'],
+  ["day", T("Сегодня"), '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
+  ["week", T("Неделя"), '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3.5v3M15 3.5v3"/>'],
+  ["hw", T("Домашка"), '<path d="M5 6.5h14M5 12h14M5 17.5h8"/>'],
+  ["set", T("Опции"), '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'],
 ];
 function hwLeft() { const t = iso(new Date()); return hwItems().filter((x) => !hwl.done[x.id] && (!x.due || x.due >= t)).length; }
 /* ---------- Liquid Glass: карта смещений для преломления на краях ---------- */
@@ -424,8 +424,8 @@ function dockPlace(d, i, animate) {
 function syncDock() {
   let d = $("#dock");
   if (!d) {
-    d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", "Разделы");
-    d.innerHTML = `<div class="dg">` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><i class="dsel"><span class="dlens"><span class="dli">${DOCK.map(([k, t, p]) => `<span class="dlb"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span></span>`).join("")}</span></span><b class="inn"></b><b class="rim"></b><b class="shn"></b></i><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
+    d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", T("Разделы"));
+    d.innerHTML = `<div class="dg">` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><i class="dsel"><span class="dlens"><span class="dli">${DOCK.map(([k, t, p]) => `<span class="dlb"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span></span>`).join("")}</span></span><b class="inn"></b><b class="rim"></b><b class="shn"></b></i><button class="dplus" aria-label="${T("Добавить домашку")}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
     document.body.appendChild(d);
     const g = d.querySelector(".dg"), sel = d.querySelector(".dsel");
     let drag = null, skip = 0;
@@ -476,18 +476,18 @@ function openDetail(date, idx, from) {
   const s = sj(l.subj), nx = all.find((x) => x.idx > idx && !x.cancelled), today = iso(date) === iso(new Date());
   const m = new Date().getHours() * 60 + new Date().getMinutes();
   const cur = today && !l.cancelled && m >= l.start && m < l.end, past = today && m >= l.end;
-  const status = l.cancelled ? "Урок отменён" : cur ? `Идёт · осталось ${l.end - m} мин` : past ? "Урок прошёл" : today ? `Начнётся в ${fmt(l.start)}` : "";
+  const status = l.cancelled ? T("Урок отменён") : cur ? T("Идёт · осталось {0} мин", l.end - m) : past ? T("Урок прошёл") : today ? T("Начнётся в {0}", fmt(l.start)) : "";
   const day = iso(date), tdy = iso(new Date());
   const hw = hwItems().filter((x) => x.subj === l.subj && (!x.due || x.due >= tdy || !hwl.done[x.id]) && (!x.due || x.due >= iso(addDays(new Date(), -7))));
   let d = $("#det"); if (!d) { d = document.createElement("div"); d.id = "det"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); document.body.appendChild(d); }
-  d.innerHTML = `<button class="round dt-x" aria-label="Закрыть">${'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button>
-   <div class="dt-hd" style="--c:${s.c}"><div class="dt-em" aria-hidden="true">${s.e}</div><div class="dt-lb">Урок ${l.idx + 1}${l.replaced ? " · замена" : ""}</div><h2>${esc(s.ru)}</h2>${status ? `<div class="dt-st">${status}</div>` : ""}${cur ? `<div class="bar dt-bar"><i style="width:${Math.round(((m - l.start) / (l.end - l.start)) * 100)}%"></i></div>` : ""}</div>
+  d.innerHTML = `<button class="round dt-x" aria-label="${T("Закрыть")}">${'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button>
+   <div class="dt-hd" style="--c:${s.c}"><div class="dt-em" aria-hidden="true">${s.e}</div><div class="dt-lb">${T("Урок {0}", l.idx + 1)}${l.replaced ? T(" · замена") : ""}</div><h2>${esc(s.ru)}</h2>${status ? `<div class="dt-st">${status}</div>` : ""}${cur ? `<div class="bar dt-bar"><i style="width:${Math.round(((m - l.start) / (l.end - l.start)) * 100)}%"></i></div>` : ""}</div>
    <div class="dt-bd" style="--c:${s.c}">
-    <div class="dt-kv dt-s"><div><small>Время</small><b>${fmt(l.start)}–${fmt(l.end)}</b></div><div><small>Кабинет</small><b>${l.room ? esc(l.room) : "—"}</b></div></div>
-    <div class="cap dt-s">Домашка по предмету</div>
-    <div class="group dt-s">${hw.length ? hw.map((x) => { const done = !!hwl.done[x.id]; return `<div class="row dhrow ${done ? "hwdone" : ""}"><button class="chk ${done ? "on" : ""}" data-id="${x.id}" aria-label="Выполнено"></button><div class="rn wrap"><b>${esc(x.body)}</b><span>${x.due ? "на " + shortDate(x.due) : "без срока"}</span></div></div>`; }).join("") : `<div class="empty">Ничего не задано</div>`}</div>
-    ${nx ? `<div class="cap dt-s">Дальше</div><div class="group dt-s"><div class="row"><div class="tm"><b>${fmt(nx.start)}</b>${fmt(nx.end)}</div><div class="tile" style="background:${sj(nx.subj).c}33">${sj(nx.subj).e}</div><div class="rn"><b>${esc(sj(nx.subj).ru)}</b><span>${nx.room ? "каб. " + esc(nx.room) : "&nbsp;"}</span></div></div></div>` : ""}
-    ${canEdit() ? `<button class="btn ghost dt-s" id="dtEd">Изменить урок</button>` : ""}
+    <div class="dt-kv dt-s"><div><small>${T("Время")}</small><b>${fmt(l.start)}–${fmt(l.end)}</b></div><div><small>${T("Кабинет")}</small><b>${l.room ? esc(l.room) : "—"}</b></div></div>
+    <div class="cap dt-s">${T("Домашка по предмету")}</div>
+    <div class="group dt-s">${hw.length ? hw.map((x) => { const done = !!hwl.done[x.id]; return `<div class="row dhrow ${done ? "hwdone" : ""}"><button class="chk ${done ? "on" : ""}" data-id="${x.id}" aria-label="${T("Выполнено")}"></button><div class="rn wrap"><b>${esc(x.body)}</b><span>${x.due ? T("на {0}", shortDate(x.due)) : T("без срока")}</span></div></div>`; }).join("") : `<div class="empty">${T("Ничего не задано")}</div>`}</div>
+    ${nx ? `<div class="cap dt-s">${T("Дальше")}</div><div class="group dt-s"><div class="row"><div class="tm"><b>${fmt(nx.start)}</b>${fmt(nx.end)}</div><div class="tile" style="background:${sj(nx.subj).c}33">${sj(nx.subj).e}</div><div class="rn"><b>${esc(sj(nx.subj).ru)}</b><span>${nx.room ? T("каб. {0}", esc(nx.room)) : "&nbsp;"}</span></div></div></div>` : ""}
+    ${canEdit() ? `<button class="btn ghost dt-s" id="dtEd">${T("Изменить урок")}</button>` : ""}
    </div>`;
   d.querySelectorAll(".dt-s").forEach((e, i) => e.style.setProperty("--i", i));
   d.querySelectorAll(".chk").forEach((b) => (b.onclick = () => { const id = b.dataset.id; toggleDone(id); b.classList.toggle("on", !!hwl.done[id]); b.closest(".row").classList.toggle("hwdone", !!hwl.done[id]); Motion.vib(hwl.done[id] ? [8, 30, 10] : 6); }));
@@ -518,12 +518,12 @@ const device = () => {
   return d;
 };
 const MSG = {
-  bad_code: "Неверный код класса", banned: "Создатель класса закрыл вам вход", rate: "Слишком много попыток, подождите минуту",
-  full: "Достигнут лимит класса", hw_forbidden: "Это задание может править только автор или редактор", not_editor: "Править расписание могут создатель и редакторы", bad_initials: "Нужны ровно две буквы: первая буква имени и первая буква фамилии",
-  not_member: "Вас нет в этом классе", not_owner: "Это может сделать только создатель", bad_data: "Неверные данные",
-  try_again: "Не получилось, попробуйте ещё раз", owner_cannot_leave: "Создатель не может выйти из класса",
+  bad_code: T("Неверный код класса"), banned: T("Создатель класса закрыл вам вход"), rate: T("Слишком много попыток, подождите минуту"),
+  full: T("Достигнут лимит класса"), hw_forbidden: T("Это задание может править только автор или редактор"), not_editor: T("Править расписание могут создатель и редакторы"), bad_initials: T("Нужны ровно две буквы: первая буква имени и первая буква фамилии"),
+  not_member: T("Вас нет в этом классе"), not_owner: T("Это может сделать только создатель"), bad_data: T("Неверные данные"),
+  try_again: T("Не получилось, попробуйте ещё раз"), owner_cannot_leave: T("Создатель не может выйти из класса"),
 };
-const msgOf = (e) => (e.message === "offline" ? "Нет интернета" : MSG[e.code] || "Не получилось, попробуйте ещё раз");
+const msgOf = (e) => (e.message === "offline" ? T("Нет интернета") : MSG[e.code] || T("Не получилось, попробуйте ещё раз"));
 
 async function rpc(fn, args) {
   let r;
@@ -557,9 +557,9 @@ const initialsOf = (v) => { const x = String(v || "").replace(/[^\p{L}]/gu, "");
 const shortDate = (iso_) => { if (!iso_) return ""; const d = new Date(iso_ + "T12:00:00"); return `${d.getDate()} ${MON[d.getMonth()]}`; };
 const ago = (t) => {
   const d = new Date(t), now = new Date(), mins = Math.round((now - d) / 6e4);
-  if (mins < 2) return "только что"; if (mins < 60) return mins + " мин назад";
+  if (mins < 2) return T("только что"); if (mins < 60) return mins + T(" мин назад");
   const hhmm = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  if (iso(d) === iso(now)) return "сегодня " + hhmm; return `${d.getDate()} ${MON[d.getMonth()]}`;
+  if (iso(d) === iso(now)) return T("сегодня ") + hhmm; return `${d.getDate()} ${MON[d.getMonth()]}`;
 };
 async function copyText(t) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
 const linkOf = () => `${location.origin}${location.pathname}?class=${cls.code}`;
@@ -588,22 +588,23 @@ function openSheet(build) {
 function openSettings() {
   const d = { grade: st.grade, program: st.program, shift: st.shift, six: st.six };
   openSheet((redraw, close) => ({
-    html: `<h2>Настройки</h2>` + themeBlock() + motionBlock() + (cls ? classBlock() : `<p class="hint">Расписание создаётся по классу и программе. Потом его можно поправить.</p>
-      <div class="fld"><span class="l">Класс</span><div class="grades">${[5,6,7,8,9,10,11].map((g) => `<button data-g="${g}" class="${d.grade === g ? "on" : ""}">${g}</button>`).join("")}</div></div>
-      <div class="fld"><span class="l">Программа</span><div class="seg" data-k="pg"><button data-p="kz" class="${d.program === "kz" ? "on" : ""}">Казахстан</button><button data-p="ru" class="${d.program === "ru" ? "on" : ""}">Россия</button></div></div>
-      <div class="fld"><span class="l">Смена</span><div class="seg" data-k="sh"><button data-s="1" class="${d.shift === 1 ? "on" : ""}">1 смена</button><button data-s="2" class="${d.shift === 2 ? "on" : ""}">2 смена</button></div></div>
-      <div class="sw"><span>Учёба по субботам</span><button class="tg ${d.six ? "on" : ""}" id="six" role="switch" aria-checked="${d.six}" aria-label="Учёба по субботам"></button></div>
-      <button class="btn" id="ok">Применить и создать расписание</button>
+    html: `<h2>${T("Настройки")}</h2>` + themeBlock() + langBlock() + motionBlock() + (cls ? classBlock() : `<p class="hint">${T("Расписание создаётся по классу и программе. Потом его можно поправить.")}</p>
+      <div class="fld"><span class="l">${T("Класс")}</span><div class="grades">${[5,6,7,8,9,10,11].map((g) => `<button data-g="${g}" class="${d.grade === g ? "on" : ""}">${g}</button>`).join("")}</div></div>
+      <div class="fld"><span class="l">${T("Программа")}</span><div class="seg" data-k="pg"><button data-p="kz" class="${d.program === "kz" ? "on" : ""}">${T("Казахстан")}</button><button data-p="ru" class="${d.program === "ru" ? "on" : ""}">${T("Россия")}</button></div></div>
+      <div class="fld"><span class="l">${T("Смена")}</span><div class="seg" data-k="sh"><button data-s="1" class="${d.shift === 1 ? "on" : ""}">${T("1 смена")}</button><button data-s="2" class="${d.shift === 2 ? "on" : ""}">${T("2 смена")}</button></div></div>
+      <div class="sw"><span>${T("Учёба по субботам")}</span><button class="tg ${d.six ? "on" : ""}" id="six" role="switch" aria-checked="${d.six}" aria-label="${T("Учёба по субботам")}"></button></div>
+      <button class="btn" id="ok">${T("Применить и создать расписание")}</button>
       ${editBlock()}
-      <div class="cap sheetcap">Общий класс</div>
-      <p class="hint">Создайте класс, чтобы друзья видели то же расписание и общую домашку, или войдите по коду.</p>
-      <button class="btn" id="mk">Создать класс</button><button class="btn ghost" id="jn">Войти по коду</button>`)
-      + `<button class="btn ghost" id="no">Закрыть</button>`,
+      <div class="cap sheetcap">${T("Общий класс")}</div>
+      <p class="hint">${T("Создайте класс, чтобы друзья видели то же расписание и общую домашку, или войдите по коду.")}</p>
+      <button class="btn" id="mk">${T("Создать класс")}</button><button class="btn ghost" id="jn">${T("Войти по коду")}</button>`)
+      + `<button class="btn ghost" id="no">${T("Закрыть")}</button>`,
     bind(el) {
       el.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { d.grade = +b.dataset.g; redraw(); }));
       el.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { d.program = b.dataset.p; redraw(); }));
       el.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { d.shift = +b.dataset.s; redraw(); }));
       el.querySelectorAll("[data-mo]").forEach((b) => (b.onclick = () => { Motion.set(b.dataset.mo); redraw(); render(); }));
+      el.querySelectorAll("[data-lg]").forEach((b) => (b.onclick = () => { const [k, v] = b.dataset.lg.split(":"); if ((k === "ui" ? LANG.ui : LANG.ls) !== v) LANG.set(k, v); }));
       el.querySelectorAll("[data-th]").forEach((b) => (b.onclick = () => { window.setTheme(b.dataset.th); redraw(); }));
       const six = el.querySelector("#six"); if (six) six.onclick = () => { d.six = !d.six; redraw(); };
       const ok = el.querySelector("#ok"); if (ok) ok.onclick = () => { st = { ...fresh(d.grade, d.program, d.shift, d.six), setup: true }; save(); close(); render(); };
@@ -615,39 +616,44 @@ function openSettings() {
   }));
 }
 
-const MO_NOTE = { pro: "Жидкость, пружины, блики и мелкие эффекты. Самый живой вид.", basic: "Простые нажатия и короткие плавные переходы.", none: "Ничего не двигается, только мягкое появление." };
+const MO_NOTE = { pro: T("Жидкость, пружины, блики и мелкие эффекты. Самый живой вид."), basic: T("Простые нажатия и короткие плавные переходы."), none: T("Ничего не двигается, только мягкое появление.") };
 function motionBlock() {
   const m = Motion.mode;
-  return `<div class="fld" style="margin-bottom:16px"><span class="l">Анимации</span><div class="seg" data-k="mo">${[["pro", "Фирменные"], ["basic", "Базовые"], ["none", "Без анимаций"]].map(([v, t]) => `<button data-mo="${v}" class="${m === v ? "on" : ""}">${t}</button>`).join("")}</div>
-    <p class="hint" style="margin:8px 4px 0">${MO_NOTE[m]}${Motion.reduce && m !== "none" ? " В системе включено «уменьшить движение», но вы выбрали это сами." : ""}${Motion.lite && m === "pro" ? " Устройство не успевало рисовать, поэтому часть эффектов отключена. Чтобы вернуть всё, выберите режим заново." : ""}</p></div>`;
+  return `<div class="fld" style="margin-bottom:16px"><span class="l">${T("Анимации")}</span><div class="seg" data-k="mo">${[["pro", T("Фирменные")], ["basic", T("Базовые")], ["none", T("Без анимаций")]].map(([v, t]) => `<button data-mo="${v}" class="${m === v ? "on" : ""}">${t}</button>`).join("")}</div>
+    <p class="hint" style="margin:8px 4px 0">${MO_NOTE[m]}${Motion.reduce && m !== "none" ? T(" В системе включено «уменьшить движение», но вы выбрали это сами.") : ""}${Motion.lite && m === "pro" ? T(" Устройство не успевало рисовать, поэтому часть эффектов отключена. Чтобы вернуть всё, выберите режим заново.") : ""}</p></div>`;
+}
+function langBlock() {
+  const mk = (kind, cur) => `<div class="seg" data-k="lg${kind}">${LANG.list.map(([v, n]) => `<button data-lg="${kind}:${v}" class="${cur === v ? "on" : ""}">${n}</button>`).join("")}</div>`;
+  return `<div class="fld" style="margin-bottom:16px"><span class="l">${T("Язык интерфейса")}</span>${mk("ui", LANG.ui)}</div>
+    <div class="fld" style="margin-bottom:16px"><span class="l">${T("Язык предметов")}</span>${mk("ls", LANG.ls)}</div>`;
 }
 function themeBlock() {
   const p = window.themePref ? window.themePref() : "system";
-  return `<div class="fld" style="margin-bottom:16px"><span class="l">Тема</span><div class="seg" data-k="th">${[["system", "Системная"], ["dark", "Тёмная"], ["light", "Светлая"]].map(([v, t]) => `<button data-th="${v}" class="${p === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
+  return `<div class="fld" style="margin-bottom:16px"><span class="l">${T("Тема")}</span><div class="seg" data-k="th">${[["system", T("Системная")], ["dark", T("Тёмная")], ["light", T("Светлая")]].map(([v, t]) => `<button data-th="${v}" class="${p === v ? "on" : ""}">${t}</button>`).join("")}</div></div>`;
 }
 
 function classBlock() {
-  return `<div class="cap sheetcap" style="padding-top:14px">Ваш класс</div>
-    <div class="codebox"><div class="code">${esc(cls.code || "…")}</div><div class="who">Вы: ${esc(cls.initials || "")}${cls.owner ? " · создатель" : ""}</div></div>
-    <div class="two"><button class="btn ghost" id="cpc">Скопировать код</button><button class="btn ghost" id="cpl">Скопировать ссылку</button></div>
-    <p class="hint">Класс виден всем, у кого есть код. Не отправляйте его посторонним.</p>
-    ${cls.owner ? `<button class="btn ghost" id="mem">Участники и доступ</button>` : `<button class="btn ghost danger" id="lv">Выйти из класса</button>`}
-    ${canEdit() ? editBlock() : `<p class="hint">Расписание класса правят создатель и редакторы.</p>`}`;
+  return `<div class="cap sheetcap" style="padding-top:14px">${T("Ваш класс")}</div>
+    <div class="codebox"><div class="code">${esc(cls.code || "…")}</div><div class="who">${T("Вы: ")}${esc(cls.initials || "")}${cls.owner ? T(" · создатель") : ""}</div></div>
+    <div class="two"><button class="btn ghost" id="cpc">${T("Скопировать код")}</button><button class="btn ghost" id="cpl">${T("Скопировать ссылку")}</button></div>
+    <p class="hint">${T("Класс виден всем, у кого есть код. Не отправляйте его посторонним.")}</p>
+    ${cls.owner ? `<button class="btn ghost" id="mem">${T("Участники и доступ")}</button>` : `<button class="btn ghost danger" id="lv">${T("Выйти из класса")}</button>`}
+    ${canEdit() ? editBlock() : `<p class="hint">${T("Расписание класса правят создатель и редакторы.")}</p>`}`;
 }
 function editBlock() {
-  return `<div class="cap sheetcap">Расписание</div><div class="two"><button class="btn ghost" id="bl">Время звонков</button><button class="btn ghost" id="cu">Свои предметы</button></div>`;
+  return `<div class="cap sheetcap">${T("Расписание")}</div><div class="two"><button class="btn ghost" id="bl">${T("Время звонков")}</button><button class="btn ghost" id="cu">${T("Свои предметы")}</button></div>`;
 }
 function bindClass(el, redraw, close) {
   const bl = el.querySelector("#bl"); if (bl) bl.onclick = () => { close(); openBells(); };
   const cu = el.querySelector("#cu"); if (cu) cu.onclick = () => { close(); openCustom(); };
   if (!cls) return;
   const flash = async (btn, text) => { const o = btn.textContent; btn.textContent = text; setTimeout(() => (btn.textContent = o), 1400); };
-  const c1 = el.querySelector("#cpc"); if (c1) c1.onclick = async () => flash(c1, (await copyText(cls.code)) ? "Скопировано" : "Выделите и скопируйте");
-  const c2 = el.querySelector("#cpl"); if (c2) c2.onclick = async () => flash(c2, (await copyText(linkOf())) ? "Скопировано" : "Не получилось");
+  const c1 = el.querySelector("#cpc"); if (c1) c1.onclick = async () => flash(c1, (await copyText(cls.code)) ? T("Скопировано") : T("Выделите и скопируйте"));
+  const c2 = el.querySelector("#cpl"); if (c2) c2.onclick = async () => flash(c2, (await copyText(linkOf())) ? T("Скопировано") : T("Не получилось"));
   const mem = el.querySelector("#mem"); if (mem) mem.onclick = () => { close(); openMembers(); };
   const lv = el.querySelector("#lv");
   if (lv) lv.onclick = () => {
-    if (lv.dataset.sure !== "1") { lv.dataset.sure = "1"; lv.textContent = "Точно выйти?"; return; }
+    if (lv.dataset.sure !== "1") { lv.dataset.sure = "1"; lv.textContent = T("Точно выйти?"); return; }
     rpc("leave_class", { p_token: cls.token }).catch(() => {}); cls = null; saveCls(); pruneHw(); close(); render();
   };
 }
@@ -655,11 +661,10 @@ function bindClass(el, redraw, close) {
 function openCreate(d) {
   let err = "", busy = false, val = "";
   openSheet((redraw, close) => ({
-    html: `<h2>Создать класс</h2><p class="hint">Расписание берётся из ваших настроек: ${d.grade} класс, ${d.program === "kz" ? "Казахстан" : "Россия"}, ${d.shift} смена${d.six ? ", с субботой" : ""}.
-      Друзья смогут его читать и записывать домашку.</p>
-      <div class="fld"><label for="ini">Ваши инициалы: первая буква имени и первая буква фамилии</label>
-      <input id="ini" class="inp" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Например, АК" value="${esc(val)}"></div>
-      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? "Создаю…" : "Создать класс"}</button><button class="btn ghost" id="no">Отмена</button>`,
+    html: `<h2>${T("Создать класс")}</h2><p class="hint">${T("Расписание берётся из ваших настроек: {0} класс, {1}, {2} смена{3}.", d.grade, d.program === "kz" ? T("Казахстан") : T("Россия"), d.shift, d.six ? T(", с субботой") : "")} ${T("Друзья смогут его читать и записывать домашку.")}</p>
+      <div class="fld"><label for="ini">${T("Ваши инициалы: первая буква имени и первая буква фамилии")}</label>
+      <input id="ini" class="inp" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="${T("Например, АК")}" value="${esc(val)}"></div>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? T("Создаю…") : T("Создать класс")}</button><button class="btn ghost" id="no">${T("Отмена")}</button>`,
     bind(el) {
       const inp = el.querySelector("#ini"); inp.oninput = () => (val = inp.value);
       el.querySelector("#no").onclick = close;
@@ -679,11 +684,11 @@ function openCreate(d) {
 function openJoin(code0) {
   let err = "", busy = false, code = code0, val = "";
   openSheet((redraw, close) => ({
-    html: `<h2>Войти в класс</h2><p class="hint">Код вам даёт тот, кто создал класс.</p>
-      <div class="fld"><label for="cd">Код класса</label><input id="cd" class="inp mono" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="K7M2-9QXA" value="${esc(code)}"></div>
-      <div class="fld"><label for="ini">Ваши инициалы: первая буква имени и первая буква фамилии</label><input id="ini" class="inp" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="Например, БС" value="${esc(val)}"></div>
-      <p class="hint">Создатель класса видит инициалы и время входа участников.</p>
-      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? "Вхожу…" : "Войти"}</button><button class="btn ghost" id="no">Отмена</button>`,
+    html: `<h2>${T("Войти в класс")}</h2><p class="hint">${T("Код вам даёт тот, кто создал класс.")}</p>
+      <div class="fld"><label for="cd">${T("Код класса")}</label><input id="cd" class="inp mono" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="K7M2-9QXA" value="${esc(code)}"></div>
+      <div class="fld"><label for="ini">${T("Ваши инициалы: первая буква имени и первая буква фамилии")}</label><input id="ini" class="inp" maxlength="4" autocomplete="off" autocapitalize="characters" placeholder="${T("Например, БС")}" value="${esc(val)}"></div>
+      <p class="hint">${T("Создатель класса видит инициалы и время входа участников.")}</p>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? T("Вхожу…") : T("Войти")}</button><button class="btn ghost" id="no">${T("Отмена")}</button>`,
     bind(el) {
       const cd = el.querySelector("#cd"), inp = el.querySelector("#ini");
       cd.oninput = () => (code = cd.value); inp.oninput = () => (val = inp.value);
@@ -707,15 +712,15 @@ function openMembers() {
   openSheet((redraw, close) => {
     if (list === null && !err) load(redraw);
     return {
-      html: `<h2>Участники</h2><p class="hint">Код: <b class="mono">${esc(cls.code)}</b>. Редакторы могут менять расписание и ставить замены. Удалённый человек не сможет войти снова с этого устройства. Чтобы закрыть вход полностью, смените код.</p>
+      html: `<h2>${T("Участники")}</h2><p class="hint">${T("Код: ")}<b class="mono">${esc(cls.code)}</b>${T(". Редакторы могут менять расписание и ставить замены. Удалённый человек не сможет войти снова с этого устройства. Чтобы закрыть вход полностью, смените код.")}</p>
         ${err ? `<p class="err">${esc(err)}</p>` : ""}
-        <div class="group mem">${list === null ? `<div class="empty">Загружаю…</div>` : list.map((m) => `<div class="row"><div class="rn"><b>${esc(m.initials)}${m.owner ? " · создатель" : ""}</b><span>вошёл ${ago(m.joined)} · был ${ago(m.seen)}</span></div>${m.owner ? "" : `<div class="acts"><button class="small" data-e="${m.id}" data-on="${m.editor ? 0 : 1}">${m.editor ? "Редактор ✓" : "Сделать редактором"}</button><button class="small danger" data-k="${m.id}">Удалить</button></div>`}</div>`).join("")}</div>
-        ${newCode ? `<p class="hint">Новый код: <b class="mono">${esc(newCode)}</b></p>` : ""}
-        <button class="btn ghost" id="cc">Сменить код</button><button class="btn ghost" id="no">Закрыть</button>`,
+        <div class="group mem">${list === null ? `<div class="empty">${T("Загружаю…")}</div>` : list.map((m) => `<div class="row"><div class="rn"><b>${esc(m.initials)}${m.owner ? T(" · создатель") : ""}</b><span>${T("вошёл {0} · был {1}", ago(m.joined), ago(m.seen))}</span></div>${m.owner ? "" : `<div class="acts"><button class="small" data-e="${m.id}" data-on="${m.editor ? 0 : 1}">${m.editor ? T("Редактор ✓") : T("Сделать редактором")}</button><button class="small danger" data-k="${m.id}">${T("Удалить")}</button></div>`}</div>`).join("")}</div>
+        ${newCode ? `<p class="hint">${T("Новый код: ")}<b class="mono">${esc(newCode)}</b></p>` : ""}
+        <button class="btn ghost" id="cc">${T("Сменить код")}</button><button class="btn ghost" id="no">${T("Закрыть")}</button>`,
       bind(el) {
         el.querySelector("#no").onclick = close;
         el.querySelectorAll("[data-k]").forEach((b) => (b.onclick = async () => {
-          if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = "Точно?"; return; }
+          if (b.dataset.sure !== "1") { b.dataset.sure = "1"; b.textContent = T("Точно?"); return; }
           try { await rpc("kick_member", { p_token: cls.token, p_member: b.dataset.k }); } catch (e) { err = msgOf(e); }
           list = null; load(redraw);
         }));
@@ -726,7 +731,7 @@ function openMembers() {
         }));
         const cc = el.querySelector("#cc");
         cc.onclick = async () => {
-          if (cc.dataset.sure !== "1") { cc.dataset.sure = "1"; cc.textContent = "Старый код перестанет работать. Сменить?"; return; }
+          if (cc.dataset.sure !== "1") { cc.dataset.sure = "1"; cc.textContent = T("Старый код перестанет работать. Сменить?"); return; }
           try { newCode = await rpc("change_code", { p_token: cls.token }); cls.code = newCode; saveCls(); err = ""; } catch (e) { err = msgOf(e); }
           redraw();
         };
@@ -775,18 +780,18 @@ function openLesson(date, idx) {
     redraw0 = redraw; close0 = close;
     const opts = subjOptions(subj).map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("");
     const wkBtns = mode === "week" ? `
-      ${cur ? `<button class="btn" id="sv" ${busy ? "disabled" : ""}>Заменить на эту неделю</button>` : ""}
-      ${!cur && ov ? `<button class="btn" id="sv" ${busy ? "disabled" : ""}>Вернуть урок на эту неделю</button>` : ""}
-      ${cur ? `<button class="btn ghost danger" id="cx" ${busy ? "disabled" : ""}>Отменить урок на эту неделю</button>` : ""}
-      ${ov ? `<button class="btn ghost" id="rs" ${busy ? "disabled" : ""}>Вернуть как в расписании</button>` : ""}` : `
-      <button class="btn" id="sv" ${busy ? "disabled" : ""}>${base ? "Сохранить в расписании" : "Добавить урок"}</button>
-      ${base ? `<button class="btn ghost danger" id="rm" ${busy ? "disabled" : ""}>Убрать урок из расписания</button>` : ""}`;
+      ${cur ? `<button class="btn" id="sv" ${busy ? "disabled" : ""}>${T("Заменить на эту неделю")}</button>` : ""}
+      ${!cur && ov ? `<button class="btn" id="sv" ${busy ? "disabled" : ""}>${T("Вернуть урок на эту неделю")}</button>` : ""}
+      ${cur ? `<button class="btn ghost danger" id="cx" ${busy ? "disabled" : ""}>${T("Отменить урок на эту неделю")}</button>` : ""}
+      ${ov ? `<button class="btn ghost" id="rs" ${busy ? "disabled" : ""}>${T("Вернуть как в расписании")}</button>` : ""}` : `
+      <button class="btn" id="sv" ${busy ? "disabled" : ""}>${base ? T("Сохранить в расписании") : T("Добавить урок")}</button>
+      ${base ? `<button class="btn ghost danger" id="rm" ${busy ? "disabled" : ""}>${T("Убрать урок из расписания")}</button>` : ""}`;
     return {
-      html: `<h2>Урок ${idx + 1}</h2><p class="hint">${dtitle}${ov ? (ov.lesson ? " · на эту неделю заменён" : " · на эту неделю отменён") : ""}</p>
-        ${base ? `<div class="seg" data-k="lm"><button data-m="week" class="${mode === "week" ? "on" : ""}">Только эта неделя</button><button data-m="perm" class="${mode === "perm" ? "on" : ""}">Каждую неделю</button></div>` : ""}
-        ${mode === "week" && !cur ? "" : `<div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp">${opts}</select></div>
-        <div class="fld"><label for="rmt">Кабинет</label><input id="rmt" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div>`}
-        ${err ? `<p class="err">${esc(err)}</p>` : ""}${wkBtns}<button class="btn ghost" id="no">Закрыть</button>`,
+      html: `<h2>${T("Урок {0}", idx + 1)}</h2><p class="hint">${dtitle}${ov ? (ov.lesson ? T(" · на эту неделю заменён") : T(" · на эту неделю отменён")) : ""}</p>
+        ${base ? `<div class="seg" data-k="lm"><button data-m="week" class="${mode === "week" ? "on" : ""}">${T("Только эта неделя")}</button><button data-m="perm" class="${mode === "perm" ? "on" : ""}">${T("Каждую неделю")}</button></div>` : ""}
+        ${mode === "week" && !cur ? "" : `<div class="fld"><label for="sj">${T("Предмет")}</label><select id="sj" class="inp">${opts}</select></div>
+        <div class="fld"><label for="rmt">${T("Кабинет")}</label><input id="rmt" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div>`}
+        ${err ? `<p class="err">${esc(err)}</p>` : ""}${wkBtns}<button class="btn ghost" id="no">${T("Закрыть")}</button>`,
       bind(el) {
         el.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { mode = b.dataset.m; redraw(); }));
         const sjE = el.querySelector("#sj"), rmE = el.querySelector("#rmt");
@@ -814,12 +819,12 @@ const toMin = (v) => { const p = /^(\d{1,2}):(\d{2})$/.exec(v || ""); return p ?
 function openBells() {
   let b = bellsFor().map((x) => ({ ...x })), err = "", busy = false;
   openSheet((redraw, close) => ({
-    html: `<h2>Время звонков</h2><p class="hint">${st.shift} смена. Изменения увидит весь класс.</p>
+    html: `<h2>${T("Время звонков")}</h2><p class="hint">${T("{0} смена. Изменения увидит весь класс.", st.shift)}</p>
       <div class="group mem">${b.map((x, i) => `<div class="row bellrow"><span class="num" style="width:22px;text-align:left">${i + 1}</span>
         <input class="inp tin" type="time" data-s="${i}" value="${hhmm(x.start)}"><span class="dash">–</span><input class="inp tin" type="time" data-e="${i}" value="${hhmm(x.end)}"></div>`).join("")}</div>
-      <div class="two"><button class="btn ghost" id="ad" ${b.length >= 12 ? "disabled" : ""}>+ Урок</button><button class="btn ghost" id="dl" ${b.length <= 1 ? "disabled" : ""}>− Последний</button></div>
-      <button class="btn ghost" id="df">Сбросить на обычные звонки</button>
-      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="sv" ${busy ? "disabled" : ""}>${busy ? "Сохраняю…" : "Сохранить"}</button><button class="btn ghost" id="no">Отмена</button>`,
+      <div class="two"><button class="btn ghost" id="ad" ${b.length >= 12 ? "disabled" : ""}>${T("+ Урок")}</button><button class="btn ghost" id="dl" ${b.length <= 1 ? "disabled" : ""}>${T("− Последний")}</button></div>
+      <button class="btn ghost" id="df">${T("Сбросить на обычные звонки")}</button>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="sv" ${busy ? "disabled" : ""}>${busy ? T("Сохраняю…") : T("Сохранить")}</button><button class="btn ghost" id="no">${T("Отмена")}</button>`,
     bind(el) {
       el.querySelectorAll("[data-s]").forEach((i) => (i.onchange = () => { const v = toMin(i.value); if (v !== null) b[+i.dataset.s].start = v; }));
       el.querySelectorAll("[data-e]").forEach((i) => (i.onchange = () => { const v = toMin(i.value); if (v !== null) b[+i.dataset.e].end = v; }));
@@ -828,7 +833,7 @@ function openBells() {
       el.querySelector("#df").onclick = () => { b = bellsOf(st.shift).map((x) => ({ ...x })); redraw(); };
       el.querySelector("#no").onclick = close;
       el.querySelector("#sv").onclick = async () => {
-        if (b.some((x, i) => x.end <= x.start || (i && x.start < b[i - 1].end))) { err = "Каждый урок должен кончаться позже начала и идти после предыдущего"; redraw(); return; }
+        if (b.some((x, i) => x.end <= x.start || (i && x.start < b[i - 1].end))) { err = T("Каждый урок должен кончаться позже начала и идти после предыдущего"); redraw(); return; }
         busy = true; err = ""; redraw();
         try { await applySchedule(st.week, b, st.custom || []); close(); } catch (e) { busy = false; err = msgOf(e); redraw(); }
       };
@@ -841,14 +846,14 @@ function openCustom() {
   let name = "", emo = "📘", color = PALETTE[0], room = "", err = "", busy = false;
   const used = (id) => st.week.some((d) => d.some((l) => l.subj === id)) || st.overrides.some((o) => o.lesson && o.lesson.subj === id);
   openSheet((redraw, close) => ({
-    html: `<h2>Свои предметы</h2><p class="hint">Предмет, которого нет в списке. Он появится у всех в классе.</p>
-      <div class="group mem">${(st.custom || []).length ? st.custom.map((c) => `<div class="row"><div class="tile" style="background:${c.c}33">${esc(c.e)}</div><div class="rn"><b>${esc(c.ru)}</b><span>${c.r ? "каб. " + esc(c.r) : "&nbsp;"}</span></div><button class="small danger" data-x="${esc(c.id)}">Удалить</button></div>`).join("") : `<div class="empty">Пока нет своих предметов</div>`}</div>
-      <div class="cap sheetcap">Новый предмет</div>
-      <div class="fld"><label for="nm">Название</label><input id="nm" class="inp" maxlength="40" autocomplete="off" value="${esc(name)}"></div>
-      <div class="two"><div class="fld"><label for="em">Эмодзи</label><input id="em" class="inp" maxlength="4" autocomplete="off" value="${esc(emo)}"></div>
-      <div class="fld"><label for="rr">Кабинет</label><input id="rr" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div></div>
-      <div class="fld"><span class="l">Цвет</span><div class="sw10">${PALETTE.map((c) => `<button data-c="${c}" class="dotc ${c === color ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div></div>
-      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="ad" ${busy ? "disabled" : ""}>Добавить предмет</button><button class="btn ghost" id="no">Закрыть</button>`,
+    html: `<h2>${T("Свои предметы")}</h2><p class="hint">${T("Предмет, которого нет в списке. Он появится у всех в классе.")}</p>
+      <div class="group mem">${(st.custom || []).length ? st.custom.map((c) => `<div class="row"><div class="tile" style="background:${c.c}33">${esc(c.e)}</div><div class="rn"><b>${esc(c.ru)}</b><span>${c.r ? T("каб. {0}", esc(c.r)) : "&nbsp;"}</span></div><button class="small danger" data-x="${esc(c.id)}">${T("Удалить")}</button></div>`).join("") : `<div class="empty">${T("Пока нет своих предметов")}</div>`}</div>
+      <div class="cap sheetcap">${T("Новый предмет")}</div>
+      <div class="fld"><label for="nm">${T("Название")}</label><input id="nm" class="inp" maxlength="40" autocomplete="off" value="${esc(name)}"></div>
+      <div class="two"><div class="fld"><label for="em">${T("Эмодзи")}</label><input id="em" class="inp" maxlength="4" autocomplete="off" value="${esc(emo)}"></div>
+      <div class="fld"><label for="rr">${T("Кабинет")}</label><input id="rr" class="inp" maxlength="20" autocomplete="off" value="${esc(room)}"></div></div>
+      <div class="fld"><span class="l">${T("Цвет")}</span><div class="sw10">${PALETTE.map((c) => `<button data-c="${c}" class="dotc ${c === color ? "on" : ""}" style="background:${c}" aria-label="${c}"></button>`).join("")}</div></div>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="ad" ${busy ? "disabled" : ""}>${T("Добавить предмет")}</button><button class="btn ghost" id="no">${T("Закрыть")}</button>`,
     bind(el) {
       const nm = el.querySelector("#nm"), em = el.querySelector("#em"), rr = el.querySelector("#rr");
       nm.oninput = () => (name = nm.value); em.oninput = () => (emo = em.value); rr.oninput = () => (room = rr.value);
@@ -856,13 +861,13 @@ function openCustom() {
       el.querySelector("#no").onclick = close;
       el.querySelectorAll("[data-x]").forEach((b) => (b.onclick = async () => {
         const id = b.dataset.x;
-        if (used(id)) { err = "Этот предмет стоит в расписании. Сначала уберите его оттуда."; redraw(); return; }
+        if (used(id)) { err = T("Этот предмет стоит в расписании. Сначала уберите его оттуда."); redraw(); return; }
         busy = true; try { await applySchedule(st.week, bellsFor(), st.custom.filter((c) => c.id !== id)); err = ""; } catch (e) { err = msgOf(e); } busy = false; redraw();
       }));
       el.querySelector("#ad").onclick = async () => {
         const n = name.trim();
-        if (!n) { err = "Напишите название"; redraw(); return; }
-        if ((st.custom || []).length >= 40) { err = "Слишком много своих предметов"; redraw(); return; }
+        if (!n) { err = T("Напишите название"); redraw(); return; }
+        if ((st.custom || []).length >= 40) { err = T("Слишком много своих предметов"); redraw(); return; }
         const id = "c_" + Math.random().toString(36).slice(2, 8);
         busy = true; err = "";
         try { await applySchedule(st.week, bellsFor(), [...(st.custom || []), { id, ru: n.slice(0, 40), e: ([...emo.trim()].slice(0, 2).join("") || "📘"), c: color, r: room.trim().slice(0, 20) }]); name = ""; emo = "📘"; room = ""; }
@@ -903,19 +908,19 @@ function hwHtml() {
   const f = cls ? hwFilter : "me";
   const items = hwItems().filter((x) => (f === "all" || f === x.kind) && (!x.due || x.due >= today || (!hwl.done[x.id] && x.due >= weekAgo)))
     .sort((a, b) => !!hwl.done[a.id] - !!hwl.done[b.id] || (a.due || "9999").localeCompare(b.due || "9999") || String(b.at).localeCompare(String(a.at)));
-  let h = `<div class="cap capbtn"><span>Домашка</span><button class="small" id="hwadd">+ Добавить</button></div>`;
-  if (cls) h += `<div class="seg hwseg" data-k="hwf" role="tablist">${[["all", "Всё"], ["me", "Личное"], ["class", "Класс"]].map(([k, t]) => `<button data-f="${k}" class="${f === k ? "on" : ""}" role="tab">${t}</button>`).join("")}</div>`;
+  let h = `<div class="cap capbtn"><span>${T("Домашка")}</span><button class="small" id="hwadd">${T("+ Добавить")}</button></div>`;
+  if (cls) h += `<div class="seg hwseg" data-k="hwf" role="tablist">${[["all", T("Всё")], ["me", T("Личное")], ["class", T("Класс")]].map(([k, t]) => `<button data-f="${k}" class="${f === k ? "on" : ""}" role="tab">${t}</button>`).join("")}</div>`;
   h += `<div class="group" style="${cls ? "margin-top:10px" : ""}">`;
-  if (!items.length) h += `<div class="empty">${f === "class" ? "Общих заданий пока нет" : "Пока ничего не записано"}</div>`;
+  if (!items.length) h += `<div class="empty">${f === "class" ? T("Общих заданий пока нет") : T("Пока ничего не записано")}</div>`;
   items.forEach((x) => {
-    const s = x.subj ? BY[x.subj] || { ru: x.subj, e: "📘", c: "#8E8E93" } : { ru: "Заметка", e: "📝", c: "#8E8E93" };
+    const s = x.subj ? BY[x.subj] || { ru: x.subj, e: "📘", c: "#8E8E93" } : { ru: T("Заметка"), e: "📝", c: "#8E8E93" };
     const done = !!hwl.done[x.id], late = x.due && x.due < today && !done, np = (hph[x.id] || []).length;
-    const who = x.kind === "class" ? `👥 ${esc(x.author || "класс")}` : "Личное";
-    h += `<div class="row hwrow ${done ? "hwdone" : ""}" data-id="${x.id}" data-k="${x.kind}"><button class="chk ${done ? "on" : ""}" data-id="${x.id}" aria-label="${done ? "Снять отметку" : "Выполнено"}"></button>
-      <div class="tile" style="background:${s.c}33">${s.e}</div><div class="rn wrap"><b>${esc(s.ru)}${x.due ? `<em> · на ${shortDate(x.due)}</em>` : ""}${late ? `<em class="late"> · просрочено</em>` : ""}</b><span>${esc(x.body)}</span><small>${who}${np ? ` · 📷 ${np}` : ""}</small></div></div>`;
+    const who = x.kind === "class" ? `👥 ${esc(x.author || T("класс"))}` : T("Личное");
+    h += `<div class="row hwrow ${done ? "hwdone" : ""}" data-id="${x.id}" data-k="${x.kind}"><button class="chk ${done ? "on" : ""}" data-id="${x.id}" aria-label="${done ? T("Снять отметку") : T("Выполнено")}"></button>
+      <div class="tile" style="background:${s.c}33">${s.e}</div><div class="rn wrap"><b>${esc(s.ru)}${x.due ? `<em>${T(" · на {0}", shortDate(x.due))}</em>` : ""}${late ? `<em class="late">${T(" · просрочено")}</em>` : ""}</b><span>${esc(x.body)}</span><small>${who}${np ? ` · 📷 ${np}` : ""}</small></div></div>`;
   });
   h += "</div>";
-  if (!cls) h += `<p class="note">Задания видите только вы. <button class="link" id="hwcfg" style="padding:0">Создайте класс или войдите по коду</button>, и домашку можно будет вести вместе.</p>`;
+  if (!cls) h += `<p class="note">${T("Задания видите только вы. ")}<button class="link" id="hwcfg" style="padding:0">${T("Создайте класс или войдите по коду")}</button>${T(", и домашку можно будет вести вместе.")}</p>`;
   return h;
 }
 function bindHw() {
@@ -963,17 +968,17 @@ function openHw(item) {
   let due = edit ? item.due || "" : subj ? nextLessonDate(subj) : iso(addDays(new Date(), 1));
   let ph = edit ? [...(hph[item.id] || [])] : [], err = "", busy = false, big = -1, sure = false;
   openSheet((redraw, close) => ({
-    html: `<h2>${edit ? (ro ? "Задание класса" : "Править задание") : "Новая домашка"}</h2>
-      ${!edit && cls ? `<div class="seg" data-k="hws" style="margin-top:14px">${[["me", "Только мне"], ["class", "Всему классу"]].map(([k, t]) => `<button data-sc="${k}" class="${scope === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
-      <div class="fld"><label for="sj">Предмет</label><select id="sj" class="inp" ${ro ? "disabled" : ""}>${scope === "me" ? `<option value="" ${!subj ? "selected" : ""}>📝 Без предмета (заметка)</option>` : ""}${subjs.map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("")}</select></div>
-      <div class="fld"><label for="bd">Что задали</label><textarea id="bd" class="inp" rows="3" maxlength="500" ${ro ? "disabled" : ""} placeholder="Например, № 123, 124, стр. 45">${esc(body)}</textarea></div>
-      <div class="fld"><label for="du">На какую дату</label><input id="du" class="inp" type="date" value="${due}" ${ro ? "disabled" : ""}></div>
-      <div class="fld"><span class="l">Фото (${ph.length}/${MAXPH})</span><div class="phs">${ph.map((u, i) => `<div class="ph"><img src="${u}" data-big="${i}" alt="Фото ${i + 1}"><button class="phx" data-rm="${i}" aria-label="Убрать фото">✕</button></div>`).join("")}${ph.length < MAXPH ? `<button class="ph add" id="pa" aria-label="Добавить фото">＋</button>` : ""}</div>
+    html: `<h2>${edit ? (ro ? T("Задание класса") : T("Править задание")) : T("Новая домашка")}</h2>
+      ${!edit && cls ? `<div class="seg" data-k="hws" style="margin-top:14px">${[["me", T("Только мне")], ["class", T("Всему классу")]].map(([k, t]) => `<button data-sc="${k}" class="${scope === k ? "on" : ""}">${t}</button>`).join("")}</div>` : ""}
+      <div class="fld"><label for="sj">${T("Предмет")}</label><select id="sj" class="inp" ${ro ? "disabled" : ""}>${scope === "me" ? `<option value="" ${!subj ? "selected" : ""}>${T("📝 Без предмета (заметка)")}</option>` : ""}${subjs.map((id) => `<option value="${id}" ${id === subj ? "selected" : ""}>${BY[id].e} ${esc(BY[id].ru)}</option>`).join("")}</select></div>
+      <div class="fld"><label for="bd">${T("Что задали")}</label><textarea id="bd" class="inp" rows="3" maxlength="500" ${ro ? "disabled" : ""} placeholder="${T("Например, № 123, 124, стр. 45")}">${esc(body)}</textarea></div>
+      <div class="fld"><label for="du">${T("На какую дату")}</label><input id="du" class="inp" type="date" value="${due}" ${ro ? "disabled" : ""}></div>
+      <div class="fld"><span class="l">${T("Фото ({0}/{1})", ph.length, MAXPH)}</span><div class="phs">${ph.map((u, i) => `<div class="ph"><img src="${u}" data-big="${i}" alt="${T("Фото {0}", i + 1)}"><button class="phx" data-rm="${i}" aria-label="${T("Убрать фото")}">✕</button></div>`).join("")}${ph.length < MAXPH ? `<button class="ph add" id="pa" aria-label="${T("Добавить фото")}">＋</button>` : ""}</div>
         <input id="pf" type="file" accept="image/*" multiple hidden></div>
-      <p class="hint">${ro ? "Править это задание может его автор или редактор класса. " : scope === "class" ? `Текст увидят все в классе, подпись: ${esc(cls.initials || "")}. ` : "Это задание видите только вы. "}Фото хранятся только на этом устройстве, одноклассникам они не видны.</p>
-      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? "Сохраняю…" : edit ? "Сохранить" : "Записать"}</button>
-      ${edit && !ro ? `<button class="btn ghost ${sure ? "danger" : ""}" id="del" ${busy ? "disabled" : ""}>${sure ? "Точно удалить?" : "Удалить"}</button>` : ""}<button class="btn ghost" id="no">${edit ? "Закрыть" : "Отмена"}</button>
-      ${big >= 0 ? `<div class="phbig" id="pb"><img src="${ph[big]}" alt="Фото"></div>` : ""}`,
+      <p class="hint">${ro ? T("Править это задание может его автор или редактор класса. ") : scope === "class" ? T("Текст увидят все в классе, подпись: {0}. ", esc(cls.initials || "")) : T("Это задание видите только вы. ")}${T("Фото хранятся только на этом устройстве, одноклассникам они не видны.")}</p>
+      ${err ? `<p class="err">${esc(err)}</p>` : ""}<button class="btn" id="go" ${busy ? "disabled" : ""}>${busy ? T("Сохраняю…") : edit ? T("Сохранить") : T("Записать")}</button>
+      ${edit && !ro ? `<button class="btn ghost ${sure ? "danger" : ""}" id="del" ${busy ? "disabled" : ""}>${sure ? T("Точно удалить?") : T("Удалить")}</button>` : ""}<button class="btn ghost" id="no">${edit ? T("Закрыть") : T("Отмена")}</button>
+      ${big >= 0 ? `<div class="phbig" id="pb"><img src="${ph[big]}" alt="${T("Фото")}"></div>` : ""}`,
     bind(el) {
       const sj = el.querySelector("#sj"), bd = el.querySelector("#bd"), du = el.querySelector("#du");
       el.querySelectorAll("[data-sc]").forEach((b) => (b.onclick = () => { scope = b.dataset.sc; hwScope = scope; if (scope === "class" && !subj) { subj = subjs[0] || ""; due = subj ? nextLessonDate(subj) : due; } redraw(); }));
@@ -984,7 +989,7 @@ function openHw(item) {
       if (pa) pa.onclick = () => pf.click();
       pf.onchange = async () => {
         err = "";
-        for (const f of [...pf.files].slice(0, MAXPH - ph.length)) { try { ph.push(await shrink(f)); } catch { err = "Не удалось открыть это фото"; } }
+        for (const f of [...pf.files].slice(0, MAXPH - ph.length)) { try { ph.push(await shrink(f)); } catch { err = T("Не удалось открыть это фото"); } }
         redraw();
       };
       el.querySelectorAll("[data-rm]").forEach((b) => (b.onclick = () => { ph.splice(+b.dataset.rm, 1); redraw(); }));
@@ -1001,7 +1006,7 @@ function openHw(item) {
         } catch (e) { busy = false; sure = false; err = msgOf(e); redraw(); }
       };
       el.querySelector("#go").onclick = async () => {
-        if (!ro && !body.trim()) { err = "Напишите, что задали"; redraw(); return; }
+        if (!ro && !body.trim()) { err = T("Напишите, что задали"); redraw(); return; }
         busy = true; err = ""; redraw();
         let id = edit ? item.id : null;
         try {
@@ -1012,7 +1017,7 @@ function openHw(item) {
           } else if (!ro && edit) await rpc("update_hw", { p_token: cls.token, p_id: id, p_subj: subj, p_body: body.trim(), p_due: due || null });
           else if (!ro) { const r = await rpc("add_hw", { p_token: cls.token, p_subj: subj, p_body: body.trim(), p_due: due || null }); id = r && r.id; }
           const before = hph[id]; if (ph.length) hph[id] = ph; else delete hph[id];
-          if (id && !savePh()) { if (before) hph[id] = before; else delete hph[id]; busy = false; err = "На устройстве не хватило места для фото"; redraw(); return; }
+          if (id && !savePh()) { if (before) hph[id] = before; else delete hph[id]; busy = false; err = T("На устройстве не хватило места для фото"); redraw(); return; }
           saveHw(); close(); render(); if (cls) sync();
         } catch (e) { busy = false; err = msgOf(e); redraw(); }
       };
@@ -1034,7 +1039,8 @@ document.addEventListener("keydown", (e) => {
 render();
 const urlCode = new URLSearchParams(location.search).get("class");
 if (urlCode && !cls) { st.setup = true; save(); history.replaceState(null, "", location.pathname); openJoin(urlCode); }
-else if (!st.setup) { st.setup = true; save(); openSettings(); }   // первый запуск: выбрать класс
+else if (!st.setup) { st.setup = true; save(); openSettings(); }
+if (sessionStorage.getItem("ss_reopen_settings")) { try { sessionStorage.removeItem("ss_reopen_settings"); } catch {} setTimeout(openSettings, 50); }   // первый запуск: выбрать класс
 if (cls) sync();
 setInterval(render, 15000);
 setInterval(() => { if (cls && !document.hidden) sync(); }, 60000);
