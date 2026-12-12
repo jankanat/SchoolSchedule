@@ -109,6 +109,33 @@
     var fin = false, go = function () { if (!fin) { fin = true; done(); } }; a.onfinish = go; setTimeout(go, 700);
   };
 
+
+  /* ---------- урок на весь экран: вырастает из строки, закрывается жестом вниз ---------- */
+  M.detailIn = function (d, from) {
+    d.classList.add("in");
+    var r = from && from.getBoundingClientRect();
+    if (M.mode === "pro" && r && r.width) {
+      M.busy(1200);
+      var sx = r.width / innerWidth, sy = r.height / innerHeight, cx = r.left + r.width / 2 - innerWidth / 2, cy = r.top + r.height / 2 - innerHeight / 2;
+      d.animate([{ transform: "translate(" + cx + "px," + cy + "px) scale(" + sx + "," + sy + ")", borderRadius: "22px", opacity: 0.3 }, { opacity: 1, offset: 0.25 }, { transform: "none", borderRadius: "0px", opacity: 1 }], { duration: 640, easing: "cubic-bezier(.2,.9,.2,1)" });
+    } else if (M.mode === "basic") d.animate([{ transform: "translateY(40px)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "ease-out" });
+    else d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120 });
+  };
+  M.detailOut = function (d, from, done, fast) {
+    var r = from && from.getBoundingClientRect(), a;
+    if (M.mode === "pro" && r && r.width && !fast) {
+      var sx = r.width / innerWidth, sy = r.height / innerHeight, cx = r.left + r.width / 2 - innerWidth / 2, cy = r.top + r.height / 2 - innerHeight / 2;
+      a = d.animate([{ transform: d.style.transform || "none", borderRadius: d.style.borderRadius || "0px", opacity: 1 }, { transform: "translate(" + cx + "px," + cy + "px) scale(" + sx + "," + sy + ")", borderRadius: "22px", opacity: 0 }], { duration: 460, easing: "cubic-bezier(.5,0,.2,1)", fill: "forwards" });
+    } else a = d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: fast || M.mode === "none" ? 90 : 200, fill: "forwards" });
+    var fin = false, go = function () { if (fin) return; fin = true; done(); try { a.cancel(); } catch (e) {} }; a.onfinish = go; setTimeout(go, 700);
+  };
+  (function () {
+    var drag = 0, y0 = 0, dy = 0, ly = 0, lt = 0, vy = 0;
+    addEventListener("pointerdown", function (e) { var d = document.getElementById("det"); if (!d || !d.classList.contains("on") || !d.contains(e.target) || e.target.closest("button,.chk") || d.scrollTop > 0 || M.mode === "none") return; drag = 1; y0 = ly = e.clientY; lt = performance.now(); dy = 0; });
+    addEventListener("pointermove", function (e) { if (!drag) return; var d = document.getElementById("det"); dy = Math.max(0, e.clientY - y0); var n = performance.now(); vy = (e.clientY - ly) / (n - lt + 1); ly = e.clientY; lt = n; if (dy > 6) { var k = Math.min(1, dy / 420); d.style.transform = "translateY(" + dy * 0.55 + "px) scale(" + (1 - k * 0.1) + ")"; d.style.borderRadius = k * 34 + "px"; } });
+    addEventListener("pointerup", function () { if (!drag) return; drag = 0; var d = document.getElementById("det"); if (dy > 140 || vy > 0.9) { window.__closeDetail && window.__closeDetail(); } else { d.animate([{ transform: d.style.transform, borderRadius: d.style.borderRadius }, { transform: "none", borderRadius: "0px" }], { duration: 520, easing: M.ease.spring }); d.style.transform = ""; d.style.borderRadius = ""; } dy = 0; });
+  })();
+
   var rz; addEventListener("resize", function () { clearTimeout(rz); rz = setTimeout(function () { M.plates(); }, 80); });
 
   /* ---------- защита от тормозов ---------- */

@@ -197,12 +197,13 @@ function list() {
   const ed = canEdit() && !hol;
   const m = new Date().getHours() * 60 + new Date().getMinutes();
   const title = `${DOWL[(d.getDay() + 6) % 7]}, ${d.getDate()} ${MON[d.getMonth()]}`;
-  let h = `<div class="cap">${title[0].toUpperCase() + title.slice(1)}${ls.length ? ` · ${ls.length} ${ls.length === 1 ? "урок" : ls.length < 5 ? "урока" : "уроков"}` : ""}</div><div class="group">`;
+  let h = `<div class="cap">${title[0].toUpperCase() + title.slice(1)}${ls.length ? ` · ${ls.length} ${ls.length === 1 ? "урок" : ls.length < 5 ? "урока" : "уроков"}` : ""}</div><div class="group${all.length ? " tl" : ""}">`;
   if (!all.length) h += `<div class="empty">${hol ? hol + " каникулы <span class=\"bob\">🏖️</span>" : "В этот день уроков нет <span class=\"bob\">😌</span>"}</div>`;
-  all.forEach((l) => {
+  all.forEach((l, k) => {
     const s = sj(l.subj);
     const cur = isToday && !l.cancelled && m >= l.start && m < l.end, past = isToday && m >= l.end;
-    h += `<div class="row ${cur ? "cur" : ""} ${past ? "past" : ""} ${l.cancelled ? "cx" : ""} ${ed ? "ed" : ""}" ${ed ? `data-i="${l.idx}" role="button" tabindex="0"` : ""}><div class="tm"><b>${fmt(l.start)}</b>${fmt(l.end)}</div>
+    const pr = cur ? Math.round(((m - l.start) / (l.end - l.start)) * 100) : 0;
+    h += `<div class="row ${cur ? "cur" : ""} ${past ? "past" : ""} ${l.cancelled ? "cx" : ""} ed ${isToday ? "td" : ""} ${k === 0 ? "first" : ""} ${k === all.length - 1 ? "last" : ""}" data-i="${l.idx}" role="button" tabindex="0" style="--tc:${s.c};--p:${pr}%"><i class="tls"></i><i class="tld"></i><div class="tm"><b>${fmt(l.start)}</b>${fmt(l.end)}</div>
       <div class="tile" style="background:${s.c}33">${s.e}</div>
       <div class="rn"><b>${esc(s.ru)}</b><span>${l.cancelled ? "урок отменён" : (l.room ? "каб. " + esc(l.room) : "&nbsp;") + (l.replaced ? " · замена" : "")}</span></div>
       <div class="num">${l.idx + 1}</div></div>`;
@@ -245,24 +246,20 @@ function render() {
   const dn = DOWL[(t.getDay() + 6) % 7];
   let body;
   if (view === "week") body = `<div class="wkwrap">${weekHtml()}</div><p class="note">${canEdit() ? "Нажмите на урок, чтобы заменить, отменить или поправить его." : "Это расписание класса, его правят создатель и редакторы."}</p>`;
+  else if (view === "hw") body = `<div class="hwpage">${hwHtml()}<p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div>`;
   else body = `<div class="cols"><div class="l">${hero(nowInfo())}${strip()}</div><div class="r">${list()}${hwHtml()}
     <p class="note">${cls ? "Класс виден всем, у кого есть код." : "Без класса данные хранятся только в этом браузере."}</p></div></div>`;
   const nav = Motion.nav; Motion.nav = null;
-  const out = `<header class="top"><div><h1>${view === "week" ? "Неделя" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
+  const out = `<header class="top"><div><h1>${view === "week" ? "Неделя" : view === "hw" ? "Домашка" : "Главная"}</h1><div class="sub">${dn[0].toUpperCase() + dn.slice(1)}, ${t.getDate()} ${MON[t.getMonth()]} · ${st.grade} кл · ${st.shift} смена</div></div>
     <button class="round" id="gear" aria-label="Настройки">${GEAR}</button></header>
-    <div class="seg vseg" data-k="view" role="tablist"><button data-v="day" class="${view === "day" ? "on" : ""}" role="tab">День</button><button data-v="week" class="${view === "week" ? "on" : ""}" role="tab">Неделя</button></div>${body}`;
+    ${body}`;
   if (out === render.last) return;     // ничего не изменилось: не трогаем страницу, анимации не сбрасываются
   render.last = out; $("#app").innerHTML = out;
   $("#gear").onclick = openSettings;
-  document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => {
-    if (b.dataset.v !== view) Motion.nav = { t: "blk", d: b.dataset.v === "week" ? 1 : -1 };
-    view = b.dataset.v;
-    if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
-    render();
-  }));
+  syncDock();
   bindHw();
   document.querySelectorAll(".day").forEach((b) => (b.onclick = () => { if (b.dataset.d !== sel) Motion.nav = { t: "day", d: b.dataset.d > sel ? 1 : -1 }; sel = b.dataset.d; render(); }));
-  document.querySelectorAll(".row.ed").forEach((r) => (r.onclick = () => openLesson(new Date(sel + "T12:00:00"), +r.dataset.i)));
+  document.querySelectorAll(".row.ed[data-i]:not(.hwrow)").forEach((r) => (r.onclick = () => openDetail(new Date(sel + "T12:00:00"), +r.dataset.i, r)));
   const al = $("#addl"); if (al) al.onclick = () => openLesson(new Date(sel + "T12:00:00"), lessonsOf(new Date(sel + "T12:00:00"), true).length);
   document.querySelectorAll(".cell.ed").forEach((c) => (c.onclick = () => openLesson(new Date(c.dataset.d + "T12:00:00"), +c.dataset.i)));
   document.querySelectorAll(".wh").forEach((b) => (b.onclick = () => { sel = b.dataset.d; view = "day"; render(); }));
@@ -271,8 +268,81 @@ function render() {
   if (wn) wn.onclick = () => { weekShift++; Motion.nav = { t: "blk", d: 1 }; render(); };
   if (wt) wt.onclick = () => { Motion.nav = { t: "blk", d: weekShift > 0 ? -1 : 1 }; weekShift = 0; render(); };
   Motion.plates($("#app"));
-  if (nav) { if (nav.t === "day") Motion.enterRows($("#app .r .group"), nav.d); else Motion.enterBlock($("#app .cols, #app .wkwrap"), nav.d); }
+  if (nav) { if (nav.t === "day") Motion.enterRows($("#app .r .group"), nav.d); else Motion.enterBlock($("#app .cols, #app .wkwrap, #app .hwpage"), nav.d); }
 }
+
+
+/* ---------- нижняя панель ---------- */
+const DOCK = [
+  ["day", "Сегодня", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'],
+  ["week", "Неделя", '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3.5v3M15 3.5v3"/>'],
+  ["hw", "Домашка", '<path d="M5 6.5h14M5 12h14M5 17.5h8"/>'],
+  ["set", "Опции", '<path d="M4 8h9M17 8h3M4 16h3M11 16h9"/><circle cx="15" cy="8" r="2"/><circle cx="9" cy="16" r="2"/>'],
+];
+function hwLeft() { const t = iso(new Date()); return hwItems().filter((x) => !hwl.done[x.id] && (!x.due || x.due >= t)).length; }
+function syncDock() {
+  let d = $("#dock");
+  if (!d) {
+    d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", "Разделы");
+    d.innerHTML = `<i class="dpill"></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("");
+    document.body.appendChild(d);
+    d.onclick = (e) => {
+      const b = e.target.closest("button"); if (!b) return; Motion.vib(8);
+      const k = b.dataset.t; if (k === "set") { openSettings(); return; }
+      if (k === view) { scrollTo({ top: 0, behavior: Motion.mode === "none" ? "auto" : "smooth" }); return; }
+      const order = ["day", "week", "hw"];
+      Motion.nav = { t: "blk", d: order.indexOf(k) > order.indexOf(view) ? 1 : -1 };
+      view = k;
+      if (view === "day") weekShift = Math.round((mondayOf(new Date(sel + "T12:00:00")) - mondayOf(new Date())) / 6048e5);
+      render(); scrollTo(0, 0);
+    };
+    let ly = 0;
+    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) d.classList.add("hide"); else if (y < ly - 8 || y < 100) d.classList.remove("hide"); ly = y; }, { passive: true });
+    addEventListener("resize", () => syncDock());
+  }
+  d.querySelectorAll("button[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === view));
+  const bd = d.querySelector(".dbadge"); if (bd) bd.style.display = hwLeft() ? "block" : "none";
+  const on = d.querySelector("button.on"), pill = d.querySelector(".dpill");
+  if (on) { pill.style.width = on.offsetWidth + "px"; pill.style.transform = `translateX(${on.offsetLeft}px)`; pill.classList.add("rdy"); }
+}
+
+/* ---------- урок на весь экран ---------- */
+let detOpen = null;
+function openDetail(date, idx, from) {
+  const all = lessonsOf(date, true), l = all.find((x) => x.idx === idx); if (!l) return;
+  const s = sj(l.subj), nx = all.find((x) => x.idx > idx && !x.cancelled), today = iso(date) === iso(new Date());
+  const m = new Date().getHours() * 60 + new Date().getMinutes();
+  const cur = today && !l.cancelled && m >= l.start && m < l.end, past = today && m >= l.end;
+  const status = l.cancelled ? "Урок отменён" : cur ? `Идёт · осталось ${l.end - m} мин` : past ? "Урок прошёл" : today ? `Начнётся в ${fmt(l.start)}` : "";
+  const day = iso(date), tdy = iso(new Date());
+  const hw = hwItems().filter((x) => x.subj === l.subj && (!x.due || x.due >= tdy || !hwl.done[x.id]) && (!x.due || x.due >= iso(addDays(new Date(), -7))));
+  let d = $("#det"); if (!d) { d = document.createElement("div"); d.id = "det"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); document.body.appendChild(d); }
+  d.innerHTML = `<button class="round dt-x" aria-label="Закрыть">${'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>'}</button>
+   <div class="dt-hd" style="--c:${s.c}"><div class="dt-em" aria-hidden="true">${s.e}</div><div class="dt-lb">Урок ${l.idx + 1}${l.replaced ? " · замена" : ""}</div><h2>${esc(s.ru)}</h2>${status ? `<div class="dt-st">${status}</div>` : ""}${cur ? `<div class="bar dt-bar"><i style="width:${Math.round(((m - l.start) / (l.end - l.start)) * 100)}%"></i></div>` : ""}</div>
+   <div class="dt-bd" style="--c:${s.c}">
+    <div class="dt-kv dt-s"><div><small>Время</small><b>${fmt(l.start)}–${fmt(l.end)}</b></div><div><small>Кабинет</small><b>${l.room ? esc(l.room) : "—"}</b></div></div>
+    <div class="cap dt-s">Домашка по предмету</div>
+    <div class="group dt-s">${hw.length ? hw.map((x) => { const done = !!hwl.done[x.id]; return `<div class="row dhrow ${done ? "hwdone" : ""}"><button class="chk ${done ? "on" : ""}" data-id="${x.id}" aria-label="Выполнено"></button><div class="rn wrap"><b>${esc(x.body)}</b><span>${x.due ? "на " + shortDate(x.due) : "без срока"}</span></div></div>`; }).join("") : `<div class="empty">Ничего не задано</div>`}</div>
+    ${nx ? `<div class="cap dt-s">Дальше</div><div class="group dt-s"><div class="row"><div class="tm"><b>${fmt(nx.start)}</b>${fmt(nx.end)}</div><div class="tile" style="background:${sj(nx.subj).c}33">${sj(nx.subj).e}</div><div class="rn"><b>${esc(sj(nx.subj).ru)}</b><span>${nx.room ? "каб. " + esc(nx.room) : "&nbsp;"}</span></div></div></div>` : ""}
+    ${canEdit() ? `<button class="btn ghost dt-s" id="dtEd">Изменить урок</button>` : ""}
+   </div>`;
+  d.querySelectorAll(".dt-s").forEach((e, i) => e.style.setProperty("--i", i));
+  d.querySelectorAll(".chk").forEach((b) => (b.onclick = () => { const id = b.dataset.id; toggleDone(id); b.classList.toggle("on", !!hwl.done[id]); b.closest(".row").classList.toggle("hwdone", !!hwl.done[id]); Motion.vib(hwl.done[id] ? [8, 30, 10] : 6); }));
+  const close = (fast) => closeDetail(fast);
+  d.querySelector(".dt-x").onclick = () => close();
+  const ed = $("#dtEd"); if (ed) ed.onclick = () => { closeDetail(true); setTimeout(() => openLesson(date, idx), 30); };
+  d.scrollTop = 0; d.classList.add("on"); document.body.classList.add("detopen");
+  detOpen = { from, date, idx };
+  Motion.detailIn(d, from);
+  d.onkeydown = (e) => { if (e.key === "Escape") close(); };
+  d.tabIndex = -1; d.focus({ preventScroll: true });
+}
+function closeDetail(fast) {
+  const d = $("#det"); if (!d || !detOpen) return; const { from } = detOpen; detOpen = null;
+  Motion.detailOut(d, from && from.isConnected ? from : null, () => { d.classList.remove("on", "in"); document.body.classList.remove("detopen"); d.style.transform = ""; d.style.borderRadius = ""; }, fast);
+}
+window.__closeDetail = () => closeDetail();
+addEventListener("keydown", (e) => { if (e.key === "Escape" && detOpen && $("#sheet").hidden) closeDetail(); });
 
 /* ---------- общий класс (Supabase) ---------- */
 const SB = { url: "https://ahxztfhvodrbzvcvxpnk.supabase.co", key: "sb_publishable_jIqskKMXIc1Qk1WJ86h78w_P6EnanND" };
