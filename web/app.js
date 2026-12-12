@@ -445,7 +445,7 @@ function syncDock() {
     };
     addEventListener("pointerup", end); addEventListener("pointercancel", end);
     let ly = 0, sp = 0;
-    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) dkMin(1); else if (y < ly - 8 || y < 100) dkMin(0); ly = y; if (!sp) { sp = 1; setTimeout(() => (sp = 0), 120); dkKick(260); } }, { passive: true });
+    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) dkMin(1); else if (y < ly - 8 || y < 100) dkMin(0); ly = y; }, { passive: true });
     let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dockPlace(d, dockIdx(), false); lgApply(); }, 120); });
     document.fonts && document.fonts.ready.then(() => { dockPlace(d, dockIdx(), false); lgApply(); });
   }
