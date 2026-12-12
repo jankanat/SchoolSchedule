@@ -305,21 +305,16 @@ function lgFilter(id, el, B, pw, blur) {
 }
 const LG_MAX = { lgP: 32, lgS: 26, lgB: 28 };
 const LG_URL = { lgP: "saturate(1.5) brightness(1.06) blur(1.2px)", lgS: "saturate(1.7) brightness(1.18)", lgB: "saturate(1.5) brightness(1.06) blur(1.2px)" };
-/** сила эффекта 0..1: на покое преломления нет, при движении плавно появляется */
-function lgSet(e) {
-  const d = $("#dock"); if (!d) return; d.style.setProperty("--e", e.toFixed(3));
-  if (!LG_OK) return;
-  [".dg", ".dsel", ".dplus"].forEach((q) => {
-    const el = d.querySelector(q), l = el && el._lg; if (!l) return;
-    const on = e > 0.02;
-    if (on && !l.url) { el.style.backdropFilter = el.style.webkitBackdropFilter = `url(#${l.id}) ${LG_URL[l.id]}`; l.url = true; }
-    else if (!on && l.url) { el.style.backdropFilter = el.style.webkitBackdropFilter = ""; l.url = false; }
-    if (on) l.map.setAttribute("scale", (LG_MAX[l.id] * e).toFixed(2));
-  });
-}
+/** панель и «+» преломляют всегда; --e (0..1) управляет только бликами капсулы */
+function lgSet(e) { const d = $("#dock"); if (d) d.style.setProperty("--e", e.toFixed(3)); }
 function lgApply() {
   const d = $("#dock"); if (!d) return;
-  if (LG_OK && !Motion.lite) { lgFilter("lgP", d.querySelector(".dg"), 15, 2.2, 1.1); lgFilter("lgS", d.querySelector(".dsel"), 14, 1.5, .5); lgFilter("lgB", d.querySelector(".dplus"), 14, 2.2, .9); }
+  if (LG_OK && !Motion.lite) {
+    [["lgP", ".dg", 15, 2.2, 1.1], ["lgB", ".dplus", 14, 2.2, .9]].forEach(([id, q, B, pw, bl]) => {
+      const el = d.querySelector(q); lgFilter(id, el, B, pw, bl);
+      el._lg.map.setAttribute("scale", LG_MAX[id]); el.style.backdropFilter = el.style.webkitBackdropFilter = `url(#${id}) ${LG_URL[id]}`;
+    });
+  }
   d.classList.add("lg-on");
 }
 
@@ -352,11 +347,11 @@ function dkStep(ts) {
   const dt = Math.min(.034, (ts - DK.last) / 1000 || .016); DK.last = ts;
   const pro = Motion.mode === "pro", z = pro ? .66 : 1;
   const dir = (DK.tl + DK.tr) / 2 >= (DK.xl + DK.xr) / 2 ? 1 : -1;
-  const kl = DK.drag ? 650 : dir > 0 ? 150 : 330, kr = DK.drag ? 650 : dir > 0 ? 330 : 150;
+  const kl = DK.drag ? (dir > 0 ? 170 : 430) : dir > 0 ? 150 : 330, kr = DK.drag ? (dir > 0 ? 430 : 170) : dir > 0 ? 330 : 150;
   for (let i = 0; i < 2; i++) {
     const h = dt / 2;
-    [DK.xl, DK.vl] = dkSpring(DK.xl, DK.vl, DK.tl, kl, DK.drag ? .9 : z, h);
-    [DK.xr, DK.vr] = dkSpring(DK.xr, DK.vr, DK.tr, kr, DK.drag ? .9 : z, h);
+    [DK.xl, DK.vl] = dkSpring(DK.xl, DK.vl, DK.tl, kl, DK.drag ? .5 : z, h);
+    [DK.xr, DK.vr] = dkSpring(DK.xr, DK.vr, DK.tr, kr, DK.drag ? .5 : z, h);
     [DK.p, DK.vp] = dkSpring(DK.p, DK.vp, DK.tp, 380, .62, h);
   }
   const speed = Math.max(Math.abs(DK.vl), Math.abs(DK.vr));
@@ -392,8 +387,8 @@ function syncDock() {
       DK.press = 1; DK.tp = Motion.mode === "pro" ? 1.14 : 1; dkKick();
     });
     addEventListener("pointermove", (e) => {
-      if (!drag) return; const dx = e.clientX - drag.x0; if (Math.abs(dx) > 6) drag.moved = 1; if (!drag.moved) return;
-      const bw = sel.offsetWidth, max = g.offsetWidth - bw - 4, x = Math.min(max, Math.max(4, drag.l0 + dx));
+      if (!drag) return; const dx = e.clientX - drag.x0; if (Math.abs(dx) > 4) drag.moved = 1; if (!drag.moved) return;
+      const bw = sel.offsetWidth, hi = g.offsetWidth - bw - 4, raw = drag.l0 + dx, x = raw < 4 ? 4 - 22 * (1 - Math.exp((raw - 4) / 60)) : raw > hi ? hi + 22 * (1 - Math.exp(-(raw - hi) / 60)) : raw;
       DK.drag = 1; DK.tl = x; DK.tr = x + bw; dkKick();
     });
     const end = () => {
