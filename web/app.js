@@ -155,13 +155,14 @@ function scene(kind) {
 function hero(n) {
   const L = n.list;
   const row = (l) => (l ? sj(l.subj) : null);
-  let ac = "", lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false, sc = "", fx = "";
+  let pct = -1, soon = 0, ac = "", lbl = "", emo = "🙂", name = "", big = "", unit = "", meta = "", bar = "", idle = false, sc = "", fx = "";
   const hr = new Date().getHours();
   const chip = (t) => `<span class="chip">${esc(t)}</span>`;
   switch (n.phase) {
     case "LESSON": { const l = L[n.cur], s = row(l); ac = s.c; lbl = `Урок ${l.idx + 1} · сейчас`; emo = s.e; name = s.ru; big = n.left; unit = "мин до звонка";
       meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : "");
-      bar = `<div class="bar"><i style="width:${Math.round((n.done / n.total) * 100)}%"></i></div>`; break; }
+      pct = Math.round((n.done / n.total) * 100); soon = n.left <= 2 ? 2 : n.left <= 5 ? 1 : 0;
+      bar = `<div class="bar"><i style="width:${pct}%"></i></div>`; break; }
     case "BREAK": { const l = L[n.next], s = row(l); ac = s.c; lbl = "Перемена"; emo = "☕"; sc = "brk"; fx = "steam"; name = `Дальше: ${s.ru}`; big = n.left; unit = "мин до урока";
       meta = chip(`${fmt(l.start)}–${fmt(l.end)}`) + (l.room ? chip("каб. " + l.room) : ""); break; }
     case "BEFORE": { const l = L[0], s = row(l); ac = s.c; lbl = "Скоро школа"; emo = s.e; sc = "dawn"; fx = "sun"; name = `Первый урок: ${s.ru}`; big = n.left > 119 ? `${Math.floor(n.left / 60)}:${String(n.left % 60).padStart(2, "0")}` : n.left; unit = n.left > 119 ? "ч до начала" : "мин до начала";
@@ -171,7 +172,7 @@ function hero(n) {
     case "EMPTY": lbl = "Сегодня"; emo = "🙂"; name = "Уроков нет"; idle = true; sc = "rest"; fx = "zzz"; break;
     case "HOLIDAY": lbl = "Каникулы"; emo = "🏖️"; name = `${n.hol} каникулы`; idle = true; sc = "sea"; fx = "waves"; break;
   }
-  return `<section class="hero ${idle ? "idle" : ""}" ${ac ? `style="--sc:${ac}"` : ""} ${sc ? `data-sc="${sc}"` : ""}>${fx ? scene(fx) : ""}<div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
+  return `<section class="hero ${idle ? "idle" : ""}" ${ac ? `style="--sc:${ac}"` : ""} ${sc ? `data-sc="${sc}"` : ""} ${soon ? `data-soon="${soon}"` : ""}>${fx ? scene(fx) : ""}${pct >= 0 ? `<div class="liqwrap" aria-hidden="true"><div class="liq" data-p="${pct}" data-soon="${soon}" style="transform:translateY(${100 - pct}%)"><svg class="wave w2" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 20Q100 2 200 20T400 20T600 20T800 20V40H0Z"/></svg><svg class="wave" viewBox="0 0 800 40" preserveAspectRatio="none"><path d="M0 22Q100 40 200 22T400 22T600 22T800 22V40H0Z"/></svg></div></div>` : ""}<div class="lbl">${esc(lbl)}</div><div class="emo" aria-hidden="true">${emo}</div>
     <div class="name">${esc(name)}</div>${big !== "" ? `<div class="big"><b>${big}</b><span>${unit}</span></div>` : ""}
     ${meta ? `<div class="meta">${meta}</div>` : ""}${bar}</section>`;
 }
@@ -256,6 +257,7 @@ function render() {
   if (out === render.last) return;     // ничего не изменилось: не трогаем страницу, анимации не сбрасываются
   render.last = out; $("#app").innerHTML = out;
   $("#gear").onclick = openSettings;
+  liqSync();
   syncTop();
   syncDock();
   bindHw();
@@ -272,6 +274,17 @@ function render() {
   if (nav) { if (nav.t === "day") Motion.enterRows($("#app .r .group"), nav.d); else Motion.enterBlock($("#app .cols, #app .wkwrap, #app .hwpage"), nav.d); }
 }
 
+
+/* ---------- вода в карточке урока: уровень = прогресс урока, волны не сбрасываются при обновлении ---------- */
+const LIQ = { p: null, t0: performance.now() };
+function liqSync() {
+  const q = document.querySelector(".hero .liq"); if (!q) { LIQ.p = null; return; }
+  const p = +q.dataset.p, soon = +q.dataset.soon, first = LIQ.p === null, from = first ? 0 : LIQ.p, now = (performance.now() - LIQ.t0) / 1000;
+  q.querySelectorAll(".wave").forEach((w, i) => { const dur = (i === 0 ? 11 : 7) * (soon ? .55 : 1); w.style.animationDuration = dur + "s"; w.style.animationDelay = -(now % dur) + "s"; });
+  if (Motion.mode === "none" || from === p) { LIQ.p = p; return; }
+  q.style.transition = "none"; q.style.transform = `translateY(${100 - from}%)`; q.getBoundingClientRect();
+  q.style.transition = `transform ${first ? 1.8 : .9}s cubic-bezier(.5,0,.2,1)`; q.style.transform = `translateY(${100 - p}%)`; LIQ.p = p;
+}
 
 /* ---------- большой заголовок: сворачивается в строку сверху ---------- */
 function syncTop() {

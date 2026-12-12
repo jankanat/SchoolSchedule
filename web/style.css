@@ -424,3 +424,17 @@ body.detopen{overflow:hidden}
 /* ======== нижняя панель сжимается в пилюлю ======== */
 #dock .dg{overflow:hidden}
 #dock .dg button[data-t]{flex:none;transform:translateX(var(--sh,0px))}
+
+/* ======== вода в карточке урока (из демо): уровень растёт вместе с уроком ======== */
+.hero{--liq:color-mix(in srgb,var(--sc,var(--acc)) 26%,transparent)}
+.liqwrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
+.liq{position:absolute;inset:0;background:var(--liq);will-change:transform}
+.wave{position:absolute;left:0;top:-19px;width:200%;height:20px;fill:var(--liq);animation:wv 7s linear infinite;will-change:transform}
+.wave.w2{top:-14px;animation-duration:11s;animation-direction:reverse;opacity:.7}
+@keyframes wv{to{transform:translateX(-50%)}}
+[data-mode=none] .liqwrap,[data-mode=none] .hero .bar{display:none}
+[data-mode=basic] .wave{animation:none}
+[data-mode=pro] .hero .liqwrap~.bar,[data-mode=basic] .hero .liqwrap~.bar{display:none}
+.hero[data-soon] .big b{color:#fbbf24;transition:color .9s}
+@keyframes hpl{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+[data-mode=pro] .hero[data-soon="2"] .big{animation:hpl 1s ease-in-out infinite;transform-origin:left center}
