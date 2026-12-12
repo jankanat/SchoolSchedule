@@ -340,6 +340,16 @@ function dkDraw(d) {
   const sel = d.querySelector(".dsel"), bw = sel.offsetWidth || 1, w = DK.xr - DK.xl, cx = (DK.xl + DK.xr) / 2, st = Math.max(0, w / bw - 1);
   const sx = (w / bw) * DK.p, sy = DK.p * (1 - Math.min(.1, st * .16));
   sel.style.transform = `translateX(${cx - bw / 2}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+  /* линза: акцентные иконки внутри капсулы совпадают с серыми снизу; растяжение капсулы гасим, увеличение при нажатии оставляем */
+  const li = sel.querySelector(".dli"), g = sel.parentNode;
+  if (li) {
+    const a = bw / Math.max(1, w), dd = DK.p / sy, h2 = (sel.offsetHeight || 56) / 2;
+    if (li._w !== g.clientWidth) { li._w = g.clientWidth; li.style.width = li._w + "px"; }
+    const dk = g.parentNode, k = Math.max(0, w * DK.p / 2 - 3);
+    dk.style.setProperty("--ml", (cx - k).toFixed(1) + "px"); dk.style.setProperty("--mr", (cx + k).toFixed(1) + "px"); dk.style.setProperty("--gw", g.clientWidth + "px");
+    g.querySelectorAll("button[data-t]").forEach((b) => { if (b._ox !== b.offsetLeft) { b._ox = b.offsetLeft; b.style.setProperty("--ox", b._ox + "px"); } });
+    li.style.transform = `matrix(${a.toFixed(4)},0,0,${dd.toFixed(4)},${(bw / 2 - cx * a).toFixed(2)},${(h2 - h2 * dd).toFixed(2)})`;
+  }
 }
 function dkSpring(x, v, t, k, z, dt) { const c = 2 * z * Math.sqrt(k), a = -k * (x - t) - c * v; v += a * dt; return [x + v * dt, v]; }
 function dkStep(ts) {
@@ -374,7 +384,7 @@ function syncDock() {
   let d = $("#dock");
   if (!d) {
     d = document.createElement("nav"); d.id = "dock"; d.setAttribute("aria-label", "Разделы");
-    d.innerHTML = `<div class="dg"><i class="dsel"><b class="inn"></b><b class="rim"></b><b class="shn"></b></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
+    d.innerHTML = `<div class="dg"><i class="dsel"><span class="dlens"><span class="dli">${DOCK.map(([k, t, p]) => `<span class="dlb"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span></span>`).join("")}</span></span><b class="inn"></b><b class="rim"></b><b class="shn"></b></i>` + DOCK.map(([k, t, p]) => `<button data-t="${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg><span>${t}</span>${k === "hw" ? `<i class="dbadge"></i>` : ""}</button>`).join("") + `<b class="inn"></b><b class="rim"></b></div><button class="dplus" aria-label="Добавить домашку"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><b class="inn"></b><b class="rim"></b></button>`;
     document.body.appendChild(d);
     const g = d.querySelector(".dg"), sel = d.querySelector(".dsel");
     let drag = null, skip = 0;

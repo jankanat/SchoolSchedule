@@ -336,20 +336,24 @@ body.detopen #dock{transform:translate(-50%,160%);pointer-events:none}
   background:linear-gradient(140deg,rgba(255,255,255,.95),rgba(255,255,255,.12) 24%,rgba(255,255,255,.04) 50%,rgba(255,255,255,.14) 76%,rgba(255,255,255,.7));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 #dock .dg{display:flex;padding:4px;height:64px}
-#dock .dsel{position:absolute;left:0;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+#dock .dsel{z-index:2;pointer-events:none;position:absolute;left:0;top:4px;bottom:4px;width:calc((100% - 8px)/4);border-radius:99px;background:var(--gl2);will-change:transform;transform-origin:50% 50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
 #dock .dsel .inn{box-shadow:inset 0 1.5px 2px rgba(255,255,255,.6),inset 0 -2px 3px rgba(255,255,255,.22),inset 4px 4px 12px rgba(255,255,255,.1),0 4px 14px rgba(0,0,0,.14)}
 #dock .dsel .shn{left:14%;right:14%;top:2px;height:36%;border-radius:99px;background:linear-gradient(180deg,rgba(255,255,255,.28),transparent)}
-#dock .dg button{position:relative;z-index:1;width:68px;height:56px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx2);transition:color .3s;touch-action:pan-y}
-#dock .dg button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-#dock .dg button span{font-size:10.5px;font-weight:700;letter-spacing:.1px}
-#dock .dg button.on{color:var(--acc)}
-:root[data-theme=light] #dock .dg button.on{color:#15803d}
+#dock .dg button,#dock .dlb{position:relative;z-index:1;width:68px;height:56px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--tx2);touch-action:pan-y}
+#dock .dg button svg,#dock .dlb svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#dock .dg button span,#dock .dlb span{font-size:10.5px;font-weight:700;letter-spacing:.1px}
+/* серые подписи прячутся там, где над ними пилюля (там видна акцентная линза) */
+#dock .dg button[data-t]{-webkit-mask:linear-gradient(90deg,#000 var(--ml,-9px),transparent var(--ml,-9px),transparent var(--mr,-9px),#000 var(--mr,-9px)) calc(-1*var(--ox,0px)) 0/var(--gw,300px) 100% no-repeat;mask:linear-gradient(90deg,#000 var(--ml,-9px),transparent var(--ml,-9px),transparent var(--mr,-9px),#000 var(--mr,-9px)) calc(-1*var(--ox,0px)) 0/var(--gw,300px) 100% no-repeat}
+#dock .dlens{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+#dock .dli{position:absolute;left:0;top:0;height:56px;display:flex;padding:0 4px;transform-origin:0 0;will-change:transform;color:var(--acc)}
+#dock .dlb{color:var(--acc);flex:none}
+:root[data-theme=light] #dock .dli,:root[data-theme=light] #dock .dlb{color:#15803d}
 #dock .dbadge{position:absolute;top:6px;right:19px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 2px rgba(0,0,0,.35)}
 #dock .dplus{width:64px;height:64px;display:grid;place-items:center;color:var(--tx)}
 #dock .dplus svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round}
 [data-mode=pro] #dock .dplus:active{transform:scale(.9)}
 [data-mode=pro] #dock .dplus{transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
-@media (max-width:380px){#dock .dg button{width:62px}#dock .dg,#dock .dplus{height:60px}#dock .dplus{width:60px}}
+@media (max-width:380px){#dock .dg button,#dock .dlb{width:62px}#dock .dg,#dock .dplus{height:60px}#dock .dplus{width:60px}}
 
 /* ======== левая полоса у списка уроков ======== */
 .group.tl .row{padding-left:38px}
