@@ -256,6 +256,7 @@ function render() {
   if (out === render.last) return;     // ничего не изменилось: не трогаем страницу, анимации не сбрасываются
   render.last = out; $("#app").innerHTML = out;
   $("#gear").onclick = openSettings;
+  syncTop();
   syncDock();
   bindHw();
   document.querySelectorAll(".day").forEach((b) => (b.onclick = () => { if (b.dataset.d !== sel) Motion.nav = { t: "day", d: b.dataset.d > sel ? 1 : -1 }; sel = b.dataset.d; render(); }));
@@ -271,6 +272,19 @@ function render() {
   if (nav) { if (nav.t === "day") Motion.enterRows($("#app .r .group"), nav.d); else Motion.enterBlock($("#app .cols, #app .wkwrap, #app .hwpage"), nav.d); }
 }
 
+
+/* ---------- большой заголовок: сворачивается в строку сверху ---------- */
+function syncTop() {
+  let b = $("#tbar");
+  if (!b) {
+    b = document.createElement("div"); b.id = "tbar";
+    b.innerHTML = `<b class="tbt"></b><button class="round tbg" aria-label="Настройки">${GEAR}</button>`;
+    document.body.appendChild(b); b.querySelector(".tbg").onclick = openSettings;
+    const upd = () => { const p = Math.max(0, Math.min(1, (scrollY - 8) / 56)); document.documentElement.style.setProperty("--tp", p.toFixed(3)); b.classList.toggle("on", p > .6); };
+    addEventListener("scroll", upd, { passive: true }); upd();
+  }
+  b.querySelector(".tbt").textContent = view === "week" ? "Неделя" : view === "hw" ? "Домашка" : "Главная";
+}
 
 /* ---------- нижняя панель ---------- */
 const DOCK = [
@@ -338,7 +352,9 @@ function goTab(k) {
 const dockIdx = () => Math.max(0, DOCK.findIndex((x) => x[0] === view));
 let dockAt = -1;
 /* настоящая пружина: у капсулы две кромки (ведущая жёсткая, отстающая мягкая), нажатие тоже пружина; всё прерываемо и сохраняет скорость */
-const DK = { xl: 0, xr: 0, vl: 0, vr: 0, tl: 0, tr: 0, p: 1, vp: 0, tp: 1, e: 0, drag: 0, run: 0, last: 0, press: 0, pulse: 0 };
+const DK = { m: 0, vm: 0, tm: 0, min: 0, acl: 4, xl: 0, xr: 0, vl: 0, vr: 0, tl: 0, tr: 0, p: 1, vp: 0, tp: 1, e: 0, drag: 0, run: 0, last: 0, press: 0, pulse: 0 };
+const dkMinW = 76;
+function dkFull(d) { let w = 8; d.querySelectorAll(".dg button[data-t]").forEach((b) => (w += b.offsetWidth)); return w; }
 function dkTabBounds(d, i) {
   const sel = d.querySelector(".dsel"), b = d.querySelectorAll(".dg button[data-t]")[i]; if (!b) return null;
   const bw = sel.offsetWidth, l = b.offsetLeft + (b.offsetWidth - bw) / 2; return { l, r: l + bw, bw };
@@ -346,16 +362,17 @@ function dkTabBounds(d, i) {
 function dkDraw(d) {
   const sel = d.querySelector(".dsel"), bw = sel.offsetWidth || 1, w = DK.xr - DK.xl, cx = (DK.xl + DK.xr) / 2, st = Math.max(0, w / bw - 1);
   const sx = (w / bw) * DK.p, sy = DK.p * (1 - Math.min(.1, st * .16));
+  const full = dkFull(d), sh = DK.m * (4 - DK.acl), g = d.querySelector(".dg");
+  g.style.width = DK.m > .002 ? (full + (dkMinW - full) * DK.m).toFixed(1) + "px" : ""; d.style.setProperty("--sh", sh.toFixed(2) + "px");
   sel.style.transform = `translateX(${cx - bw / 2}px) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
-  /* линза: акцентные иконки внутри капсулы совпадают с серыми снизу; растяжение капсулы гасим, увеличение при нажатии оставляем */
-  const li = sel.querySelector(".dli"), g = d.querySelector(".dg");
+  /* линза: акцентные иконки внутри капсулы совпадают с серыми снизу; растяжение капсулы гасим */
+  const li = sel.querySelector(".dli");
   if (li) {
-    const a = 1 / sx, dd = 1 / sy, h2 = (sel.offsetHeight || 56) / 2; /* обратный масштаб: подписи внутри пилюли не увеличиваются */
-    if (li._w !== g.clientWidth) { li._w = g.clientWidth; li.style.width = li._w + "px"; }
-    const dk = d, k = Math.max(0, w * DK.p / 2 - 3);
-    dk.style.setProperty("--ml", (cx - k).toFixed(1) + "px"); dk.style.setProperty("--mr", (cx + k).toFixed(1) + "px"); dk.style.setProperty("--gw", g.clientWidth + "px");
+    const a = 1 / sx, dd = 1 / sy, h2 = (sel.offsetHeight || 56) / 2, k = Math.max(0, w * DK.p / 2 - 3);
+    if (li._w !== full) { li._w = full; li.style.width = full + "px"; }
+    d.style.setProperty("--ml", (cx - k - sh).toFixed(1) + "px"); d.style.setProperty("--mr", (cx + k - sh).toFixed(1) + "px"); d.style.setProperty("--gw", full + "px");
     g.querySelectorAll("button[data-t]").forEach((b) => { if (b._ox !== b.offsetLeft) { b._ox = b.offsetLeft; b.style.setProperty("--ox", b._ox + "px"); } });
-    li.style.transform = `matrix(${a.toFixed(4)},0,0,${dd.toFixed(4)},${(bw / 2 - cx * a).toFixed(2)},${(h2 - h2 * dd).toFixed(2)})`;
+    li.style.transform = `matrix(${a.toFixed(4)},0,0,${dd.toFixed(4)},${(bw / 2 + (sh - cx) * a).toFixed(2)},${(h2 - h2 * dd).toFixed(2)})`;
   }
 }
 function dkSpring(x, v, t, k, z, dt) { const c = 2 * z * Math.sqrt(k), a = -k * (x - t) - c * v; v += a * dt; return [x + v * dt, v]; }
@@ -371,20 +388,24 @@ function dkStep(ts) {
     [DK.xr, DK.vr] = dkSpring(DK.xr, DK.vr, DK.tr, kr, DK.drag ? .5 : z, h);
     [DK.p, DK.vp] = dkSpring(DK.p, DK.vp, DK.tp, 380, .62, h);
   }
+  for (let i = 0; i < 2; i++) [DK.m, DK.vm] = dkSpring(DK.m, DK.vm, DK.tm, 190, .78, dt / 2);
+  if (!DK.drag) { const bw0 = DK.tr - DK.tl; DK.tl = DK.acl + (4 - DK.acl) * DK.m; DK.tr = DK.tl + bw0; }
+  const mset = Math.abs(DK.m - DK.tm) < .002 && Math.abs(DK.vm) < .02; if (mset) { DK.m = DK.tm; DK.vm = 0; }
   const speed = Math.max(Math.abs(DK.vl), Math.abs(DK.vr));
   const active = DK.drag || DK.press || speed > 28 || Math.abs(DK.p - 1) > .015 || performance.now() < DK.pulse;
   const tgt = active ? 1 : 0; DK.e += (tgt - DK.e) * (1 - Math.exp(-dt / (tgt ? .07 : .2)));
-  const settled = Math.abs(DK.xl - DK.tl) < .15 && Math.abs(DK.xr - DK.tr) < .15 && speed < 4 && Math.abs(DK.p - DK.tp) < .002 && Math.abs(DK.vp) < .05;
+  const settled = Math.abs(DK.xl - DK.tl) < .15 && Math.abs(DK.xr - DK.tr) < .15 && speed < 4 && Math.abs(DK.p - DK.tp) < .002 && Math.abs(DK.vp) < .05 && mset;
   if (settled) { DK.xl = DK.tl; DK.xr = DK.tr; DK.vl = DK.vr = 0; DK.p = DK.tp; DK.vp = 0; }
   dkDraw(d);
   if (settled && !active && DK.e < .004) { DK.e = 0; DK.run = 0; lgSet(0); return; }
   lgSet(DK.e); requestAnimationFrame(dkStep);
 }
+function dkMin(on) { const d = $("#dock"); if (!d || DK.min === on) return; DK.min = on; DK.tm = on ? 1 : 0; d.classList.toggle("min", !!on); dkKick(); }
 function dkKick(ms) { if (ms) DK.pulse = Math.max(DK.pulse, performance.now() + ms); if (!DK.run) { DK.run = 1; DK.last = performance.now(); requestAnimationFrame(dkStep); } }
 function dockPlace(d, i, animate) {
   const t = dkTabBounds(d, i); if (!t) return;
-  DK.tl = t.l; DK.tr = t.r;
-  if (!animate || Motion.mode === "none" || DK.xr === 0) { DK.xl = t.l; DK.xr = t.r; DK.vl = DK.vr = 0; dkDraw(d); return; }
+  DK.acl = t.l; DK.tl = t.l + (4 - t.l) * DK.m; DK.tr = DK.tl + t.bw;
+  if (!animate || Motion.mode === "none" || DK.xr === 0) { DK.xl = DK.tl; DK.xr = DK.tr; DK.vl = DK.vr = 0; dkDraw(d); return; }
   dkKick(350);
 }
 function syncDock() {
@@ -397,9 +418,9 @@ function syncDock() {
     let drag = null, skip = 0;
     d.querySelector(".dplus").onclick = () => { Motion.vib(10); dkKick(500); view = "hw"; render(); scrollTo(0, 0); setTimeout(() => openHw(), 60); };
     d.querySelector(".dplus").addEventListener("pointerdown", () => dkKick(450));
-    g.addEventListener("click", (e) => { if (skip) { skip = 0; return; } const b = e.target.closest("button[data-t]"); if (!b) return; Motion.vib(8); goTab(b.dataset.t); });
+    g.addEventListener("click", (e) => { if (skip) { skip = 0; return; } if (DK.min) { Motion.vib(8); dkMin(0); return; } const b = e.target.closest("button[data-t]"); if (!b) return; Motion.vib(8); goTab(b.dataset.t); });
     g.addEventListener("pointerdown", (e) => {
-      if (!e.target.closest("button[data-t]")) return;
+      if (!e.target.closest("button[data-t]") || DK.min) return;
       drag = { x0: e.clientX, moved: 0, l0: DK.xl };
       DK.press = 1; DK.tp = Motion.mode === "pro" ? 1.14 : 1; dkKick();
     });
@@ -424,7 +445,7 @@ function syncDock() {
     };
     addEventListener("pointerup", end); addEventListener("pointercancel", end);
     let ly = 0, sp = 0;
-    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) d.classList.add("hide"); else if (y < ly - 8 || y < 100) d.classList.remove("hide"); ly = y; if (!sp) { sp = 1; setTimeout(() => (sp = 0), 120); dkKick(260); } }, { passive: true });
+    addEventListener("scroll", () => { const y = scrollY; if (y > ly + 8 && y > 140) dkMin(1); else if (y < ly - 8 || y < 100) dkMin(0); ly = y; if (!sp) { sp = 1; setTimeout(() => (sp = 0), 120); dkKick(260); } }, { passive: true });
     let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { dockPlace(d, dockIdx(), false); lgApply(); }, 120); });
     document.fonts && document.fonts.ready.then(() => { dockPlace(d, dockIdx(), false); lgApply(); });
   }
